@@ -1,0 +1,224 @@
+# Architecture
+
+> **Status:** planned design. The build has not started, so everything below describes what will be built.
+
+The follow-up agent chases overdue invoices by email, reads the replies, acts on them, and hands the cases that need a person to a web workspace. For the reasons behind these choices, see [design.md](design.md).
+
+## Overview
+
+It is one Python program with two parts: a loop that does the agent's work, and a small API. The person uses a React page that talks to that API. Everything is stored in one SQLite database.
+
+```mermaid
+flowchart LR
+    customer([Customer inbox])
+    gmail[Gmail API]
+    person([Person])
+    ui[Workspace<br/>React page]
+    gemini[Gemini API]
+
+    subgraph app[Follow-up agent: one Python process]
+        loop[Agent loop]
+        mailbox[Mailbox]
+        reader[Reply reader]
+        rules[State machine]
+        web[JSON API]
+        db[(SQLite)]
+    end
+
+    customer <-->|email| gmail
+    gmail <-->|send and read| mailbox
+    mailbox <--> loop
+    loop --> reader
+    reader <-->|text in, checked fields out| gemini
+    loop --> rules
+    person <--> ui
+    ui <-->|JSON| web
+    web --> rules
+    rules --> db
+    web --> db
+```
+
+The agent and the person both change invoices through the same state machine, so the same rules and the same activity log apply to both.
+
+## Parts
+
+| Part | Job | Does not do |
+|---|---|---|
+| **Agent loop** | Wakes every few seconds and runs each stage in order | Hold any state in memory that matters |
+| **Gmail connection** | Signs in with Google, keeps the login encrypted, notices when it stops working | Show the login to the browser |
+| **Mailbox** | Sends and fetches email. Two versions: Gmail API and local | Know what an invoice is |
+| **Matcher** | Links a reply to a customer and invoices | Guess when the signals are missing |
+| **Reply reader** | Asks Gemini what the reply says and checks the answer | Change an invoice |
+| **State machine** | Decides the new status, records why | Call email or the model |
+| **Clock** | Gives the current time, at normal or fast speed | – |
+| **API** | Gives the page its data and passes on the person's actions | Contain its own rules |
+| **Workspace** | A React page with the three views and their actions | Decide what an action does |
+
+## Connecting Gmail
+
+The owner of the mailbox signs in with Google. The agent asks for two permissions only: send email and read email. It cannot delete or change anything.
+
+```mermaid
+sequenceDiagram
+    participant P as Person
+    participant W as Workspace
+    participant A as Agent API
+    participant O as Google
+
+    P->>W: Clicks Connect Gmail
+    W->>A: Start login
+    A-->>P: Redirect to Google with a one-time state value
+    P->>O: Signs in and allows send and read
+    O-->>A: Returns a code and the state value
+    A->>A: Check the state value matches
+    A->>O: Exchange the code for tokens
+    A->>A: Encrypt and save the tokens
+    A-->>W: Gmail connected
+    Note over A,O: If access is later withdrawn or expires,<br/>sending stops and the workspace asks to reconnect
+```
+
+## One turn of the loop
+
+The order is deliberate: the agent always reads before it sends, so it does not chase someone who has just replied.
+
+```mermaid
+flowchart LR
+    A[Fetch new mail] --> B[Match and read replies]
+    B --> C[Act on each reply]
+    C --> D[Hand over passed promises<br/>and finished playbooks]
+    D --> E[Send emails that are due]
+    E --> F[Wait a few seconds]
+    F --> A
+```
+
+The page refreshes itself every few seconds, so new handoffs appear without a reload. It is built once into plain files, which the Python program serves. Running the finished app therefore takes one command.
+
+## The journey of a reply
+
+```mermaid
+sequenceDiagram
+    participant C as Customer
+    participant M as Mailbox
+    participant L as Agent loop
+    participant G as Gemini
+    participant S as State machine
+    participant D as Database
+
+    C->>M: Replies to a reminder
+    L->>M: Fetch new mail
+    M-->>L: Raw email
+    L->>D: Save it, before anything else
+    L->>L: Match to customer and invoices, thread first
+    L->>G: New text, reply date, customer's invoices
+    G-->>L: Intent, dates, amounts, invoices
+    L->>L: Check every field
+    alt The answer is valid
+        L->>S: Apply to each invoice
+        S->>D: Status, handoff and activity, saved together
+    else Gemini fails or the answer is invalid
+        L->>D: Mark for retry and block the next email
+    end
+```
+
+## Data
+
+```mermaid
+erDiagram
+    CUSTOMER ||--o{ INVOICE : has
+    INVOICE ||--o{ OUTBOUND_EMAIL : "is chased by"
+    REPLY ||--o{ REPLY_INVOICE : "is about"
+    INVOICE ||--o{ REPLY_INVOICE : "is discussed in"
+    INVOICE ||--o{ PROMISE : "has instalments"
+    INVOICE ||--o{ PAYMENT : "has claims"
+    INVOICE ||--o{ HANDOFF : "needs a person"
+    INVOICE ||--o{ ACTIVITY : "is explained by"
+
+    INVOICE {
+        string invoice_no PK
+        int amount_inr
+        string status
+        int round
+        datetime next_action_at
+    }
+    OUTBOUND_EMAIL {
+        int id PK
+        string gmail_message_id
+        string gmail_thread_id
+        int round
+        int step
+        string state
+    }
+    REPLY {
+        string gmail_message_id PK
+        string gmail_thread_id
+        string raw_text
+        string new_text
+        string state
+    }
+    PROMISE {
+        date due_on
+        int amount_inr
+        string state
+    }
+    PAYMENT {
+        int claimed_inr
+        int confirmed_inr
+        string reference
+    }
+    HANDOFF {
+        string reason
+        string customer_words
+        string resolution
+    }
+    ACTIVITY {
+        datetime at
+        string actor
+        string action
+        string reason
+    }
+```
+
+- Amounts are whole rupees, as in the CSV.
+- An invoice can have only one email per round and step. The database enforces this.
+- An invoice can have only one open handoff.
+- Two small tables are not shown: the encrypted Gmail login, with the point last read up to, and the clock's position.
+
+## Planned layout
+
+```text
+app/
+  main.py            starts the API and the loop, serves the built page
+  loop.py            the order of work
+  state_machine.py   every status change
+  clock.py           normal and fast time
+  matcher.py         reply to invoice
+  reader.py          Gemini prompt, schema and checks
+  db.py              tables and queries
+  google_auth.py     login, encrypted tokens, reconnecting
+  mailbox/           base.py, gmail.py, local.py
+  api.py             JSON routes for the workspace
+web/                 React workspace: TypeScript, Vite, Tailwind
+scripts/             send sample replies, score the model
+tests/               base, flow and live tests
+.github/workflows/   checks run on every push
+invoices.csv, playbook.json, sample_replies.md
+```
+
+## When something goes wrong
+
+| Problem | What happens |
+|---|---|
+| The program stops halfway through a send | On restart it looks for that email in the Sent folder before trying again |
+| The same reply is fetched twice | Its Gmail ID is already saved, so it is ignored |
+| Gemini is down or over its limit | The reply is kept and retried, and no email goes out for that invoice meanwhile |
+| Gemini keeps failing on a reply | It goes to a person |
+| A reply matches no invoice | It goes to a person as unmatched |
+| Gmail is unreachable | Nothing is sent, because the agent could not check for replies first |
+| The Gmail login expires or is withdrawn | Sending stops and the workspace shows Reconnect Gmail |
+| The agent was off too long for Gmail's change list | It checks the mailbox in full instead |
+
+## Limits
+
+- It is built for one company, one mailbox and one machine.
+- The workspace has no login and is reachable only from the computer it runs on.
+- It cannot see a bank account. A payment counts as received only when a person says so.
