@@ -3,9 +3,18 @@ import { render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 
 import App from './App'
-import type { GmailConnection } from './lib/api'
+import type { Agent, GmailConnection } from './lib/api'
 
 const HEALTH = { status: 'ok', mailbox: 'gmail', reader: 'saved' }
+const AGENT: Agent = {
+  time: '2026-12-21T03:30:00+00:00',
+  speed: 1440,
+  paused: false,
+  sending: true,
+  sent_today: 12,
+  daily_limit: 200,
+  problem: null,
+}
 const NOT_CONNECTED: GmailConnection = {
   in_use: true,
   connected: false,
@@ -23,8 +32,13 @@ function renderApp(answer: (path: string) => Promise<Response>) {
   )
 }
 
-function renderWithGmail(gmail: GmailConnection) {
-  renderApp(async (path) => Response.json(path === '/api/gmail' ? gmail : HEALTH))
+function renderWithGmail(gmail: GmailConnection, agent: Partial<Agent> = {}) {
+  const answers: Record<string, unknown> = {
+    '/api/gmail': gmail,
+    '/api/agent': { ...AGENT, ...agent },
+    '/api/health': HEALTH,
+  }
+  renderApp(async (path) => Response.json(answers[path]))
 }
 
 test('shows what the agent is using', async () => {
@@ -33,6 +47,21 @@ test('shows what the agent is using', async () => {
   expect(await screen.findByText('Running')).toBeInTheDocument()
   expect(screen.getByText('Saved answers')).toBeInTheDocument()
   expect(screen.queryByRole('link')).not.toBeInTheDocument()
+})
+
+test('shows the time in India, the speed and how much was sent', async () => {
+  renderWithGmail(NOT_CONNECTED)
+
+  expect(await screen.findByText(/21 Dec 2026, 9:00.am \(1440× speed\)/i)).toBeInTheDocument()
+  expect(screen.getByText('On, 12 of 200 emails in the last 24 hours')).toBeInTheDocument()
+})
+
+test('says when nothing is being sent, and why', async () => {
+  renderWithGmail(NOT_CONNECTED, { sending: false, problem: 'Gmail could not be reached' })
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Gmail could not be reached')
+  expect(screen.queryByText('Running')).not.toBeInTheDocument()
+  expect(screen.getByText(/^Off/)).toBeInTheDocument()
 })
 
 test('says so when the agent cannot be reached', async () => {

@@ -4,13 +4,17 @@ With no settings at all, the app runs on the local mailbox and saved answers, so
 tried without any credentials. Choosing Gmail or Gemini makes their secrets required.
 """
 
+import re
+from datetime import date
 from enum import StrEnum
 from pathlib import Path
 from typing import Self
 
 from cryptography.fernet import Fernet
-from pydantic import SecretStr, ValidationError, field_validator, model_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.clock import FASTEST
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -41,12 +45,37 @@ class Settings(BaseSettings):
     reader: ReaderKind = ReaderKind.SAVED
     port: int = 8000
     database_path: Path = ROOT / "var" / "agent.db"
+    invoices_file: Path = ROOT / "invoices.csv"
+    playbook_file: Path = ROOT / "playbook.json"
+
+    sending: bool | None = None
+    clock_speed: float = Field(default=1, gt=0, le=FASTEST)
+    start_date: date | None = None
+    silence_days: int = Field(default=3, ge=0)
+    daily_email_limit: int = Field(default=200, ge=1, le=500)
+    seconds_between_turns: float = Field(default=2, ge=1, le=60)
 
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
     token_encryption_key: SecretStr | None = None
     customer_inbox: str | None = None
     gemini_api_key: SecretStr | None = None
+
+    @property
+    def sends_email(self) -> bool:
+        """Real email starts only when someone asks for it. The local mailbox reaches nobody."""
+        return self.mailbox is MailboxKind.LOCAL if self.sending is None else self.sending
+
+    @field_validator("customer_inbox")
+    @classmethod
+    def inbox_must_be_real(cls, address: str | None) -> str | None:
+        if address is not None:
+            address = address.strip().lower()
+            if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", address):
+                raise ValueError("not an email address")
+            if re.search(r"[@.]example\.(com|org|net)$", address):
+                raise ValueError("a placeholder; use an inbox you control")
+        return address
 
     @field_validator("token_encryption_key")
     @classmethod

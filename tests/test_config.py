@@ -77,3 +77,30 @@ def test_create_key_fills_an_empty_setting_once(tmp_path: Path) -> None:
     settings = load_settings(env)
     assert settings.token_encryption_key is not None
     assert (settings.port, settings.customer_inbox) == (9000, "a@b.c")
+
+
+@pytest.mark.parametrize(
+    ("line", "name"),
+    [
+        ("CUSTOMER_INBOX=sharma.traders@example.com", "CUSTOMER_INBOX"),
+        ("CUSTOMER_INBOX=not-an-address", "CUSTOMER_INBOX"),
+        ("CLOCK_SPEED=0", "CLOCK_SPEED"),
+        ("CLOCK_SPEED=100000", "CLOCK_SPEED"),
+        ("DAILY_EMAIL_LIMIT=501", "DAILY_EMAIL_LIMIT"),
+        ("SECONDS_BETWEEN_TURNS=0", "SECONDS_BETWEEN_TURNS"),
+        ("START_DATE=tomorrow", "START_DATE"),
+    ],
+)
+def test_unsafe_sending_settings_are_refused(tmp_path: Path, line: str, name: str) -> None:
+    env_file = tmp_path / ".env"
+    env_file.write_text(line)
+
+    with pytest.raises(ConfigError, match=name):
+        load_settings(env_file)
+
+
+def test_the_example_settings_work_as_they_are() -> None:
+    settings = load_settings(ROOT / ".env.example")
+
+    assert settings.sends_email is True
+    assert settings.start_date is None

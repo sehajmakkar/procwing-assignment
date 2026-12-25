@@ -218,19 +218,33 @@ def test_only_invoices_being_chased_get_email(world: World, status: Status) -> N
     assert world.delivered() == 0
 
 
-def test_an_unread_reply_holds_back_the_next_email_and_the_silence_handoff(world: World) -> None:
-    for _ in range(3):
-        world.outbox.send_next()
-        world.wait(days=4)
+def customer_replies(world: World) -> None:
     thread = world.rows("SELECT thread_id FROM outbound_email LIMIT 1")[0]["thread_id"]
     raw = b"From: customers@local.test\r\nTo: agent@local.test\r\n\r\nPaid yesterday"
     world.mailbox.receive(raw, thread)
-
     assert world.inbox.check() == 1
+
+
+def test_an_unread_reply_holds_back_the_next_email(world: World) -> None:
+    world.outbox.send_next()
+    customer_replies(world)
+    world.wait(days=30)
+    assert world.outbox.send_next() is False
+
+    with world.database.transaction() as db:
+        db.execute("UPDATE incoming_email SET state = 'read'")
+    assert world.outbox.send_next() is True
+
+
+def test_an_unread_reply_is_not_called_silence(world: World) -> None:
+    for _ in range(3):
+        world.outbox.send_next()
+        world.wait(days=4)
+    customer_replies(world)
     world.wait(days=30)
     world.invoices.pass_time()
-    assert world.outbox.send_next() is False
-    assert world.invoices.get(INV).status is Status.CHASING  # not "never replied"
+
+    assert world.invoices.get(INV).status is Status.CHASING
 
 
 def test_the_daily_limit(database: Database) -> None:

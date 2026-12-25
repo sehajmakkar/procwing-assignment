@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, and the state machine with its activity log. Everything else below is planned.
+> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, and the loop that sends the playbook. New mail is fetched and saved, but not matched or understood yet. Everything else below is planned.
 
 The follow-up agent chases overdue invoices by email, reads the replies, acts on them, and hands the cases that need a person to a web workspace. For the reasons behind these choices, see [design.md](design.md).
 
@@ -94,6 +94,10 @@ flowchart LR
     E --> F[Wait a few seconds]
     F --> A
 ```
+
+- **At most one email goes out per turn.** Mail is therefore checked again right before every email, and the time between turns sets the pace.
+- **If mail cannot be read, the turn stops there.** Nothing is sent and nobody is called silent. The next try waits longer each time, up to a minute.
+- **Agent time and real time are separate.** Due dates and promises use the agent's clock. The gap between emails, the daily limit and the wait after a crash use real time, because Gmail's limits do.
 
 The page refreshes itself every few seconds, so new handoffs appear without a reload. It is built once into plain files, which the Python program serves. Running the finished app therefore takes one command.
 
@@ -217,7 +221,7 @@ app/
   mailbox/           base.py, message.py, gmail.py, local.py
   api.py             JSON routes for the workspace
 web/                 React workspace: TypeScript, Vite, Tailwind
-scripts/             private-file check, encryption key, Gmail trial, demo of the rules, send sample replies, score the model
+scripts/             private-file check, encryption key, Gmail trial, demo of the rules, reset, send sample replies, score the model
 tests/               base, flow and live tests
 .github/workflows/   checks run on every push
 invoices.csv, playbook.json, sample_replies.md
@@ -235,7 +239,9 @@ invoices.csv, playbook.json, sample_replies.md
 | Gemini is down or over its limit | The reply is kept and retried, and no email goes out for that invoice meanwhile |
 | Gemini keeps failing on a reply | It goes to a person |
 | A reply matches no invoice | It goes to a person as unmatched |
-| Gmail is unreachable | Nothing is sent, because the agent could not check for replies first |
+| Gmail is unreachable | Nothing is sent, because the agent could not check for replies first. The page says why |
+| The daily email limit is reached | Sending waits until older emails are more than 24 hours old |
+| Something unexpected fails in a turn | The error is logged and the loop tries again |
 | The Gmail login expires or is withdrawn | Sending stops and the workspace shows Reconnect Gmail |
 | The agent was off too long for Gmail's change list | It checks the mailbox in full instead |
 

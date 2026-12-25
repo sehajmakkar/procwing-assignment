@@ -13,6 +13,7 @@ from app.config import Settings
 from app.db import Database
 from app.google_auth import GoogleLogin
 from app.mailbox.base import (
+    EmailRefused,
     Mailbox,
     MailboxDisconnected,
     MailboxError,
@@ -180,6 +181,7 @@ def test_a_withdrawn_login_disconnects_gmail(
         (403, "userRateLimitExceeded", MailboxUnavailable),
         (503, "backendError", MailboxUnavailable),
         (403, "accessNotConfigured", MailboxError),
+        (400, "invalidArgument", EmailRefused),
     ],
 )
 def test_temporary_and_lasting_errors_are_told_apart(

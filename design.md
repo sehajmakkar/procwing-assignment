@@ -1,6 +1,6 @@
 # Design
 
-> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, and the state machine with its activity log. Everything else below is planned.
+> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, and the loop that sends the playbook. New mail is fetched and saved, but not matched or understood yet. Everything else below is planned.
 
 This document covers the main decisions and how they were reached. For the parts and how they connect, see [architecture.md](architecture.md).
 
@@ -189,6 +189,7 @@ A late reminder costs little. A final notice to someone who paid yesterday costs
 | A customer gives a new address | A person approves it | "New payment contact" emails are a common fraud |
 | A customer replies "Ok", then nothing | Hand over when the playbook ends | It is not silence, but nobody would be watching it |
 | How long after the final notice is silence? | 3 days, adjustable | The customer needs time to answer it |
+| When does real email start? | Only when the person sets `SENDING=on` | Connecting Gmail should not email 43 invoices by surprise |
 | Customers who pay without telling us | A person can record a payment on any unfinished invoice | Otherwise the agent would chase people who have paid |
 | Where does chasing resume? | A new round from the first reminder | The second template says there was no response, which may be untrue |
 

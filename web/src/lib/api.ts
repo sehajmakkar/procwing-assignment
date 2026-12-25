@@ -4,6 +4,16 @@ export type Health = {
   reader: 'saved' | 'gemini'
 }
 
+export type Agent = {
+  time: string
+  speed: number
+  paused: boolean
+  sending: boolean
+  sent_today: number
+  daily_limit: number
+  problem: string | null
+}
+
 export type GmailConnection = {
   in_use: boolean
   connected: boolean
@@ -18,4 +28,5 @@ async function get<T>(path: string): Promise<T> {
 }
 
 export const getHealth = () => get<Health>('/api/health')
+export const getAgent = () => get<Agent>('/api/agent')
 export const getGmailConnection = () => get<GmailConnection>('/api/gmail')

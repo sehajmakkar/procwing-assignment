@@ -39,6 +39,8 @@ def read_invoices(path: Path) -> list[InvoiceRow]:
     contact_of: dict[str, tuple[str, str]] = {}
     owner_of: dict[str, str] = {}
 
+    if not path.is_file():
+        raise InvoiceFileError(f"There is no file {path}")
     with path.open(encoding="utf-8-sig", newline="") as file:
         reader = csv.DictReader(file)
         if reader.fieldnames != COLUMNS:

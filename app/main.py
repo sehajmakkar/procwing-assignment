@@ -1,8 +1,12 @@
 """Builds the web app: the JSON API, and the built workspace page when there is one."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -11,6 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.config import ROOT, MailboxKind, ReaderKind, Settings
 from app.db import Database
 from app.google_auth import GoogleLogin, LoginFailed
+from app.loop import Agent, Worker
 
 WEB_BUILD = ROOT / "web" / "dist"
 STATE_COOKIE = "gmail_login_state"
@@ -30,18 +35,51 @@ class GmailConnection(BaseModel):
     problem: str | None = None
 
 
+class AgentStatus(BaseModel):
+    time: datetime
+    """The agent's own time, which can run faster than real time."""
+    speed: float
+    paused: bool
+    sending: bool
+    sent_today: int
+    daily_limit: int
+    problem: str | None
+
+
 def create_app(settings: Settings, web_build: Path = WEB_BUILD) -> FastAPI:
-    app = FastAPI(title="Follow-up agent")
+    database = Database(settings.database_path)
+    login = GoogleLogin(settings, database) if settings.mailbox is MailboxKind.GMAIL else None
+    agent = Agent(settings, database, login)
+    worker = Worker(agent, settings.seconds_between_turns)
+
+    @asynccontextmanager
+    async def run_agent(_: FastAPI) -> AsyncIterator[None]:
+        worker.start()
+        yield
+        await run_in_threadpool(worker.stop)
+
+    app = FastAPI(title="Follow-up agent", lifespan=run_agent)
     # The workspace has no login. This stops other websites from reaching it through a browser.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
-    database = Database(settings.database_path)
 
     @app.get("/api/health")
     def health() -> Health:
         return Health(status="ok", mailbox=settings.mailbox, reader=settings.reader)
 
-    if settings.mailbox is MailboxKind.GMAIL:
-        _add_gmail_routes(app, GoogleLogin(settings, database), settings.port)
+    @app.get("/api/agent")
+    def agent_status() -> AgentStatus:
+        return AgentStatus(
+            time=agent.clock.now(),
+            speed=agent.clock.speed,
+            paused=agent.clock.paused,
+            sending=agent.sending,
+            sent_today=agent.outbox.sent_today(),
+            daily_limit=agent.daily_limit,
+            problem=worker.problem,
+        )
+
+    if login is not None:
+        _add_gmail_routes(app, login, settings.port)
     else:
 
         @app.get("/api/gmail")

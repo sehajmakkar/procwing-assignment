@@ -1,22 +1,28 @@
 """Starts the program: uv run python -m app"""
 
+import logging
 import sys
 
 import uvicorn
 
 from app.config import ConfigError, load_settings
+from app.invoices_file import InvoiceFileError
 from app.main import create_app
+from app.playbook import PlaybookError
 
 
 def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")
+    logging.getLogger("googleapiclient").setLevel(logging.WARNING)
     try:
         settings = load_settings()
-    except ConfigError as error:
+        app = create_app(settings)
+    except (ConfigError, InvoiceFileError, PlaybookError) as error:
         sys.exit(str(error))
 
     # The workspace has no login, so it is reachable only from this computer.
     # Addresses are not logged, because Google's answer carries a sign-in code in its address.
-    uvicorn.run(create_app(settings), host="127.0.0.1", port=settings.port, access_log=False)
+    uvicorn.run(app, host="127.0.0.1", port=settings.port, access_log=False)
 
 
 if __name__ == "__main__":
