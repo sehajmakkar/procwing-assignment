@@ -1,5 +1,7 @@
+import shutil
 import sqlite3
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -11,6 +13,7 @@ from app.mailbox.local import ADDRESS, LocalMailbox
 from app.matcher import INVOICE_NUMBER
 from app.quotes import new_text
 from app.state_machine import HandoffReason, NotAllowed, Status
+from scripts.play_customers import answer
 from scripts.samples import read_samples
 
 SAMPLES = read_samples()
@@ -25,8 +28,6 @@ class World:
         self.database = Database(settings.database_path)
         self.mailbox = LocalMailbox(self.database)
         self.agent = Agent(settings, self.database, real=lambda: self.moment, mailbox=self.mailbox)
-        for _ in range(43):
-            self.agent.turn()
 
     def rows(self, sql: str, *values: object) -> list[sqlite3.Row]:
         with self.database.transaction() as db:
@@ -64,8 +65,19 @@ class World:
         return {row["invoice_no"] for row in self.rows("SELECT invoice_no FROM waiting_reply")}
 
 
+@pytest.fixture(scope="module")
+def after_the_first_reminders(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Prepared once and copied for each test, because it takes 43 turns."""
+    path = tmp_path_factory.mktemp("prepared") / "prepared.db"
+    world = World(Settings(_env_file=None, database_path=path))
+    for _ in range(43):
+        world.agent.turn()
+    return path
+
+
 @pytest.fixture
-def world(local_settings: Settings) -> World:
+def world(local_settings: Settings, after_the_first_reminders: Path) -> World:
+    shutil.copy(after_the_first_reminders, local_settings.database_path)
     return World(local_settings)
 
 
@@ -95,6 +107,22 @@ def test_all_41_samples_reach_the_right_customer_and_invoice(world: World, clue:
         assert world.customer(invoice_no)["name"] == sample.customer
         assert saved["customer_id"] == world.customer(invoice_no)["id"]
         assert saved["new_text"] == sample.text
+
+
+def test_the_script_that_plays_the_customers(world: World) -> None:
+    """The gate for this phase: complete replies, with our own email quoted below."""
+    assert all(answer(world.database, sample) for sample in SAMPLES)
+    world.agent.turn()
+
+    saved = world.rows("SELECT * FROM incoming_email ORDER BY CAST(message_id AS INTEGER)")
+    assert [row["invoice_no"] for row in saved] == [sample.invoices[0] for sample in SAMPLES]
+    assert [row["new_text"] for row in saved] == [sample.text for sample in SAMPLES]
+    assert {row["state"] for row in saved} == {"matched"}
+    assert all("wrote:" in row["text"] for row in saved)
+
+
+def test_customers_we_have_not_emailed_do_not_answer(database: Database) -> None:
+    assert answer(database, SAMPLES[0]) is False
 
 
 def test_with_only_the_sender_to_go_on_nothing_is_guessed(world: World) -> None:
