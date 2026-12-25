@@ -72,6 +72,10 @@ def test_survives_an_unknown_character_set_and_an_empty_message() -> None:
     assert read(b"").text == ""
 
 
+def test_text_that_does_not_name_its_character_set_is_read_as_utf_8() -> None:
+    assert read("Subject: x\r\n\r\nabove -18°C, भुगतान".encode()).text == "above -18°C, भुगतान"
+
+
 def test_a_line_break_cannot_add_a_header() -> None:
     email = OutgoingEmail(
         to="a@gmail.com",

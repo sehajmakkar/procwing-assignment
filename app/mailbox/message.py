@@ -89,9 +89,13 @@ def _text(message: EmailMessage) -> str:
     part = message.get_body(preferencelist=("plain", "html"))
     if part is None:
         return ""
+    content = ""
     try:
         content = str(part.get_content())
+        guess = part.get_content_charset() is None  # most likely UTF-8, though it does not say so
     except (LookupError, UnicodeError):  # the message names a character set that does not exist
+        guess = True
+    if guess:
         payload = part.get_payload(decode=True)
         content = payload.decode("utf-8", "replace") if isinstance(payload, bytes) else ""
     if part.get_content_type() == "text/html":

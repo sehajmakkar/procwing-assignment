@@ -215,7 +215,8 @@ app/
   formats.py         rupees and dates
   state_machine.py   every status change
   clock.py           normal and fast time
-  matcher.py         reply to invoice
+  matcher.py         reply to customer and invoice
+  replies.py         where each reply goes: an invoice, a person, or nowhere
   reader.py          Gemini prompt, schema and checks
   db.py              tables and queries
   google_auth.py     login, encrypted tokens, reconnecting
@@ -239,7 +240,10 @@ invoices.csv, playbook.json, sample_replies.md
 | The same reply is fetched twice | Its Gmail ID is already saved, so it is ignored |
 | Gemini is down or over its limit | The reply is kept and retried, and no email goes out for that invoice meanwhile |
 | Gemini keeps failing on a reply | It goes to a person |
-| A reply matches no invoice | It goes to a person as unmatched |
+| A reply matches no invoice | It goes to a person, who picks the invoice or dismisses it |
+| One of our emails bounces | The invoice goes to a person, because the customer never saw it |
+| Unrelated mail arrives | It is ignored, and only its ID is kept |
+| One email cannot be processed | It goes to a person, and the others continue |
 | Gmail is unreachable | Nothing is sent, because the agent could not check for replies first. The page says why |
 | The daily email limit is reached | Sending waits until older emails are more than 24 hours old |
 | Something unexpected fails in a turn | The error is logged and the loop tries again |

@@ -240,20 +240,26 @@ class Invoices:
             )
 
     def email_failed(self, invoice_no: str, problem: str) -> None:
-        """Hands over an invoice whose email was refused, because trying again would not help."""
+        """Hands over an invoice we cannot reach, because trying again would not help."""
         with self._database.transaction() as db:
             invoice = self._load(db, invoice_no)
-            reason = f"The email could not be sent: {problem}"
             if invoice.status is Status.CHASING:
                 self._hand_over(db, invoice, HandoffReason.EMAIL_FAILED, None)
-                self._move(db, invoice, Status.NEEDS_REVIEW, "agent", reason)
+                self._move(db, invoice, Status.NEEDS_REVIEW, "agent", problem)
             else:
-                self._log(db, invoice_no, "agent", "Email failed", reason)
+                self._log(db, invoice_no, "agent", "Email failed", problem)
 
-    def note(self, invoice_no: str, action: str, reason: str) -> None:
-        """Records something the agent did that does not change the invoice."""
+    def note(
+        self,
+        invoice_no: str | None,
+        action: str,
+        reason: str,
+        actor: str = "agent",
+        words: str | None = None,
+    ) -> None:
+        """Records something that was done without changing an invoice."""
         with self._database.transaction() as db:
-            self._log(db, invoice_no, "agent", action, reason)
+            self._log(db, invoice_no, actor, action, reason, words=words)
 
     def apply_reply(self, invoice_no: str, reply: Reply) -> Status:
         with self._database.transaction() as db:
@@ -615,7 +621,7 @@ class Invoices:
     def _log(
         self,
         db: sqlite3.Connection,
-        invoice_no: str,
+        invoice_no: str | None,
         actor: str,
         action: str,
         reason: str,

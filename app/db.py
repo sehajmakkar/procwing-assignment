@@ -148,6 +148,26 @@ MIGRATIONS = [
         FROM incoming_email JOIN outbound_email USING (thread_id)
         WHERE incoming_email.state = 'new';
     """,
+    # What a reply is about. A customer's replies hold back all of that customer's invoices.
+    """
+    ALTER TABLE incoming_email ADD COLUMN delivery TEXT;
+    ALTER TABLE incoming_email ADD COLUMN new_text TEXT;
+    ALTER TABLE incoming_email ADD COLUMN customer_id INTEGER REFERENCES customer (id);
+    ALTER TABLE incoming_email ADD COLUMN invoice_no TEXT REFERENCES invoice (invoice_no);
+    ALTER TABLE incoming_email ADD COLUMN matched_by TEXT;
+    ALTER TABLE incoming_email ADD COLUMN match_reason TEXT;
+
+    DROP VIEW waiting_reply;
+
+    CREATE VIEW waiting_reply AS
+        SELECT invoice_no FROM invoice WHERE customer_id IN (
+            SELECT customer_id FROM incoming_email WHERE state IN ('matched', 'unmatched')
+        )
+        UNION
+        SELECT outbound_email.invoice_no
+        FROM incoming_email JOIN outbound_email USING (thread_id)
+        WHERE incoming_email.state = 'new';
+    """,
 ]
 
 

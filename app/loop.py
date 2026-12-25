@@ -17,6 +17,7 @@ from app.mailbox.gmail import GmailMailbox
 from app.mailbox.local import LocalMailbox
 from app.outbox import Outbox
 from app.playbook import load_playbook
+from app.replies import Replies
 from app.state_machine import Invoices
 
 LOCAL_CUSTOMER_INBOX = "customers@local.test"
@@ -49,7 +50,9 @@ class Agent:
                 mailbox = GmailMailbox(login, customer_inbox)
             else:
                 mailbox = LocalMailbox(database)
+        self._mailbox = mailbox
         self.inbox = Inbox(database, mailbox)
+        self.replies = Replies(database, self.invoices, customer_inbox)
         self.outbox = Outbox(
             database,
             self.clock,
@@ -70,6 +73,7 @@ class Agent:
         """
         self.clock.remember()
         self.inbox.check()
+        self.replies.match_new(self._mailbox.address())
         self.outbox.settle_unsure()
         self.invoices.pass_time()
         if self.sending and not self.clock.paused:

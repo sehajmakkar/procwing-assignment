@@ -91,7 +91,7 @@ class Outbox:
         except EmailRefused as error:
             with self._database.transaction():
                 self._mark_not_sent(attempt, str(error))
-                self._invoices.email_failed(invoice_no, str(error))
+                self._invoices.email_failed(invoice_no, f"The email could not be sent: {error}")
             return False
         self._mark_sent(attempt, sent)
         return True

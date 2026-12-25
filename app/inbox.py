@@ -29,8 +29,9 @@ class Inbox:
             for email in new.emails:
                 added += db.execute(
                     "INSERT INTO incoming_email"
-                    " (message_id, thread_id, sender, recipients, subject, text, received_at)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (message_id) DO NOTHING",
+                    " (message_id, thread_id, sender, recipients, subject, text, received_at,"
+                    " delivery) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+                    " ON CONFLICT (message_id) DO NOTHING",
                     (
                         email.id,
                         email.thread_id,
@@ -39,6 +40,7 @@ class Inbox:
                         email.subject,
                         email.text,
                         to_text(email.received_at),
+                        email.delivery,
                     ),
                 ).rowcount
             self._save_position(address, new.position)
