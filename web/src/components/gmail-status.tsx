@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { getGmailConnection } from '@/lib/api'
 
+/** Shown only when Gmail needs the person to do something. */
 export function GmailStatus() {
   const gmail = useQuery({
     queryKey: ['gmail'],
@@ -12,9 +12,10 @@ export function GmailStatus() {
     refetchInterval: 5000,
   })
 
-  // The status card above already says so when the agent cannot be reached.
+  // The bar above already says so when the agent cannot be reached.
   if (!gmail.data?.in_use) return null
   const { connected, email, problem } = gmail.data
+  if (connected && !problem) return null
 
   return (
     <Card>
@@ -22,11 +23,7 @@ export function GmailStatus() {
         <CardTitle>Gmail</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        {connected ? (
-          <p className="flex flex-wrap items-center gap-3">
-            <Badge>Connected</Badge> {email}
-          </p>
-        ) : (
+        {!connected && (
           <p>
             {email
               ? `The agent has lost access to ${email}. No email is sent or read until you reconnect.`

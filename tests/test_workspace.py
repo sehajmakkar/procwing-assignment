@@ -99,9 +99,9 @@ def test_every_handover_shows_what_the_brief_asks_for(page: Page) -> None:
 def test_each_reason_offers_the_actions_the_brief_allows(page: Page) -> None:
     allowed = {
         "says_paid": [PAYMENT, NOT_RECEIVED],
-        "dispute": [PAYMENT, RESOLVE, CLOSE],
-        "asked_to_stop": [PAYMENT, RESUME, CLOSE],
-        "new_contact": [PAYMENT, RESUME, CLOSE],
+        "dispute": [RESOLVE, CLOSE, PAYMENT],
+        "asked_to_stop": [RESUME, CLOSE, PAYMENT],
+        "new_contact": [RESUME, CLOSE, PAYMENT],
     }
     found = {item["reason"]: item["actions"] for item in page.waiting().values()}
     assert found == allowed
@@ -117,7 +117,7 @@ def test_a_passed_promise_and_silence_can_be_resumed_or_closed(page: Page) -> No
     assert {"promise_passed", "no_reply", "no_commitment"} <= {item["reason"] for item in waiting}
     for item in waiting:
         if item["reason"] in {"promise_passed", "no_reply", "no_commitment"}:
-            assert item["actions"] == [PAYMENT, RESUME, CLOSE]
+            assert item["actions"] == [RESUME, CLOSE, PAYMENT]
             assert item["close_needs_note"] is True
 
 

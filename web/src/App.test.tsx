@@ -14,6 +14,7 @@ const AGENT: Agent = {
   sent_today: 12,
   daily_limit: 200,
   problem: null,
+  reading_problem: null,
 }
 const NOT_CONNECTED: GmailConnection = {
   in_use: true,
@@ -37,6 +38,7 @@ function renderWithGmail(gmail: GmailConnection, agent: Partial<Agent> = {}) {
     '/api/gmail': gmail,
     '/api/agent': { ...AGENT, ...agent },
     '/api/health': HEALTH,
+    '/api/attention': { invoices: [], replies: [] },
   }
   renderApp(async (path) => Response.json(answers[path]))
 }
@@ -46,7 +48,7 @@ test('shows what the agent is using', async () => {
 
   expect(await screen.findByText('Running')).toBeInTheDocument()
   expect(screen.getByText('Saved answers')).toBeInTheDocument()
-  expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Gmail/ })).not.toBeInTheDocument()
 })
 
 test('shows the time in India, the speed and how much was sent', async () => {
@@ -90,7 +92,7 @@ test('shows which mailbox is connected', async () => {
 
   expect(await screen.findByText('Connected')).toBeInTheDocument()
   expect(screen.getByText('agent@gmail.com')).toBeInTheDocument()
-  expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Gmail/ })).not.toBeInTheDocument()
 })
 
 test('explains a lost connection and offers to reconnect', async () => {

@@ -1,76 +1,42 @@
 import { useQuery } from '@tanstack/react-query'
 
+import { AgentBar } from '@/components/agent-bar'
+import { AttentionView } from '@/components/attention'
 import { GmailStatus } from '@/components/gmail-status'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { getAgent, getHealth } from '@/lib/api'
+import { getAttention } from '@/lib/api'
+import { useView } from '@/lib/view'
 
-const MAILBOX = { local: 'Local mailbox', gmail: 'Gmail' }
-const READER = { saved: 'Saved answers', gemini: 'Gemini' }
-
-const formatTime = (time: string) =>
-  new Date(time).toLocaleString('en-IN', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'Asia/Kolkata',
-  })
-
-function AgentStatus() {
-  const health = useQuery({ queryKey: ['health'], queryFn: getHealth, refetchInterval: 5000 })
-  const agent = useQuery({ queryKey: ['agent'], queryFn: getAgent, refetchInterval: 2000 })
-
-  if (health.isPending || agent.isPending) return <p className="text-muted-foreground">Connecting to the agent…</p>
-  if (health.isError || agent.isError) {
-    return (
-      <p role="alert" className="text-destructive">
-        Can’t reach the agent. Check that it is running.
-      </p>
-    )
-  }
-  return (
-    <dl className="grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-3">
-      <dt className="text-muted-foreground">Agent</dt>
-      <dd>
-        {agent.data.problem ? (
-          <span role="alert" className="text-destructive">
-            Held up: {agent.data.problem}
-          </span>
-        ) : (
-          <Badge>{agent.data.paused ? 'Paused' : 'Running'}</Badge>
-        )}
-      </dd>
-      <dt className="text-muted-foreground">Agent’s time</dt>
-      <dd>
-        {formatTime(agent.data.time)}
-        {agent.data.speed !== 1 && ` (${agent.data.speed}× speed)`}
-      </dd>
-      <dt className="text-muted-foreground">Sending</dt>
-      <dd>
-        {agent.data.sending
-          ? `On, ${agent.data.sent_today} of ${agent.data.daily_limit} emails in the last 24 hours`
-          : 'Off. Set SENDING=on to start.'}
-      </dd>
-      <dt className="text-muted-foreground">Email</dt>
-      <dd>{MAILBOX[health.data.mailbox]}</dd>
-      <dt className="text-muted-foreground">Reply reader</dt>
-      <dd>{READER[health.data.reader]}</dd>
-    </dl>
-  )
+const VIEWS = {
+  attention: { label: 'Needs attention', View: AttentionView },
 }
 
 export default function App() {
+  const view = useView()
+  const attention = useQuery({ queryKey: ['attention'], queryFn: getAttention })
+  const waiting = attention.data
+    ? attention.data.invoices.length + attention.data.replies.length
+    : 0
+  const { View } = VIEWS.attention
+
   return (
-    <main className="mx-auto max-w-2xl space-y-6 px-4 py-12">
+    <main className="mx-auto max-w-4xl space-y-6 px-4 py-8">
       <h1 className="text-2xl font-semibold">Follow-up agent</h1>
-      <Card>
-        <CardHeader>
-          <CardTitle>Status</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <AgentStatus />
-        </CardContent>
-      </Card>
+      <AgentBar />
       <GmailStatus />
+      <nav aria-label="Views" className="flex gap-1 overflow-x-auto border-b text-sm">
+        {Object.entries(VIEWS).map(([name, { label }]) => (
+          <a
+            key={name}
+            href={`#${name}`}
+            aria-current={view.name === name ? 'page' : undefined}
+            className="-mb-px border-b-2 border-transparent px-3 py-2 whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:font-medium aria-[current=page]:text-foreground"
+          >
+            {label}
+            {name === 'attention' && waiting > 0 && ` (${waiting})`}
+          </a>
+        ))}
+      </nav>
+      <View />
     </main>
   )
 }

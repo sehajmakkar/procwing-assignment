@@ -231,7 +231,7 @@ class Workspace:
             "due_date": invoice.due_date,
             "status": invoice.status,
             "next": self._next(db, invoice_no, invoice_no in held_back),
-            "actions": [action for action in PersonAction if action in ACTIONS[invoice.status]],
+            "actions": _in_order(invoice.status),
             "seen": _newest(db, invoice_no),
         }
 
@@ -316,6 +316,15 @@ class Workspace:
             )
             for reply in replies
         ]
+
+
+def _in_order(status: Status) -> list[PersonAction]:
+    """The likeliest decision first. A payment comes first only when the customer says they paid."""
+    first = status is Status.AWAITING_CONFIRMATION
+    return sorted(
+        (action for action in PersonAction if action in ACTIONS[status]),
+        key=lambda action: action is PersonAction.RECORD_PAYMENT and not first,
+    )
 
 
 def _newest(db: sqlite3.Connection, invoice_no: str) -> int:
