@@ -39,6 +39,7 @@ def test_the_real_invoices() -> None:
         ("B Co,Bob,a@x.com,INV-2,2026-10-01,2026-11-01,5", "belongs to another customer"),
         ("A Co,Bob,b@x.com,INV-2,2026-10-01,2026-11-01,5", "different contact on another row"),
         ("B Co,Bob,b@x.com,INV-2,2026-10-01,2026-11-01,5,extra", "too many columns"),
+        ("B Co,Bo\tb,b@x.com,INV-2,2026-10-01,2026-11-01,5", "hidden character"),
     ],
 )
 def test_a_bad_row_is_named(tmp_path: Path, row: str, problem: str) -> None:

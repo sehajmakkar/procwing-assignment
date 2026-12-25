@@ -8,6 +8,7 @@ import pytest
 from app.clock import Clock
 from app.config import ROOT
 from app.db import Database
+from app.formats import rupees
 from app.invoices_file import InvoiceRow, read_invoices
 from app.playbook import load_playbook
 from app.state_machine import (
@@ -23,7 +24,6 @@ from app.state_machine import (
     Reply,
     ReplyKind,
     Status,
-    rupees,
 )
 
 START = datetime(2026, 12, 21, 3, 30, tzinfo=UTC)  # 9 am in India

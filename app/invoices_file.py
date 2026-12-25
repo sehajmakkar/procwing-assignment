@@ -70,6 +70,8 @@ def _check(cells: dict[str, str | None]) -> InvoiceRow:
     values = {name: (cells[name] or "").strip() for name in COLUMNS}
     if empty := [name for name, value in values.items() if not value]:
         raise ValueError(f"{', '.join(empty)} is empty")
+    if not all(value.isprintable() for value in values.values()):
+        raise ValueError("a line break or hidden character is inside a value")
     if not re.fullmatch(r"INV-\d+", values["invoice_no"]):
         raise ValueError(f"'{values['invoice_no']}' is not an invoice number like INV-101")
     if not re.fullmatch(r"[^@\s]+@[^@\s]+", values["contact_email"]):

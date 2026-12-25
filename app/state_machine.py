@@ -14,6 +14,7 @@ from enum import StrEnum
 
 from app.clock import Clock, from_text, india_date, to_text
 from app.db import Database
+from app.formats import rupees
 from app.invoices_file import InvoiceRow
 from app.playbook import Playbook
 
@@ -132,6 +133,10 @@ class Reply:
 @dataclass(frozen=True)
 class Invoice:
     invoice_no: str
+    customer: str
+    contact_name: str
+    contact_email: str
+    due_date: date
     amount_inr: int
     outstanding_inr: int
     status: Status
@@ -145,17 +150,6 @@ class Invoice:
 class Handoff:
     reason: HandoffReason
     customer_words: str | None
-
-
-def rupees(amount: int) -> str:
-    """Formats the Indian way: 988360 becomes Rs 9,88,360."""
-    digits = str(amount)
-    head, tail = digits[:-3], digits[-3:]
-    groups: list[str] = []
-    while head:
-        groups.insert(0, head[-2:])
-        head = head[:-2]
-    return "Rs " + ",".join([*groups, tail])
 
 
 class Invoices:
@@ -641,13 +635,17 @@ class Invoices:
         row = db.execute(
             "SELECT *, amount_inr - (SELECT coalesce(sum(confirmed_inr), 0) FROM payment"
             " WHERE payment.invoice_no = invoice.invoice_no) AS outstanding_inr"
-            " FROM invoice WHERE invoice_no = ?",
+            " FROM invoice JOIN customer ON customer.id = customer_id WHERE invoice_no = ?",
             (invoice_no,),
         ).fetchone()
         if row is None:
             raise NotAllowed(f"There is no invoice {invoice_no}")
         return Invoice(
             invoice_no=row["invoice_no"],
+            customer=row["name"],
+            contact_name=row["contact_name"],
+            contact_email=row["contact_email"],
+            due_date=date.fromisoformat(row["due_date"]),
             amount_inr=row["amount_inr"],
             outstanding_inr=0 if row["status"] == Status.PAID else row["outstanding_inr"],
             status=Status(row["status"]),

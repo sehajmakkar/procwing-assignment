@@ -204,6 +204,8 @@ app/
   loop.py            the order of work
   invoices_file.py   reads and checks invoices.csv
   playbook.py        reads and checks playbook.json
+  emails.py          writes the email for a playbook step
+  formats.py         rupees and dates
   state_machine.py   every status change
   clock.py           normal and fast time
   matcher.py         reply to invoice
