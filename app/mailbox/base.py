@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import Protocol
 
 
@@ -23,6 +24,13 @@ class SentEmail:
     thread_id: str
 
 
+class Delivery(StrEnum):
+    """What a mail server told us about an email we sent."""
+
+    FAILED = "failed"
+    DELAYED = "delayed"
+
+
 @dataclass(frozen=True)
 class IncomingEmail:
     id: str
@@ -32,6 +40,8 @@ class IncomingEmail:
     subject: str
     text: str
     received_at: datetime
+    delivery: Delivery | None = None
+    """Set when this is a notice from a mail server, not a person's reply."""
 
 
 @dataclass(frozen=True)

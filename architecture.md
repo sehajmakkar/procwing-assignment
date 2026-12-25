@@ -209,6 +209,7 @@ app/
   invoices_file.py   reads and checks invoices.csv
   playbook.py        reads and checks playbook.json
   inbox.py           fetches and saves new mail
+  quotes.py          finds the new words in a reply
   outbox.py          sends each email once, and recovers after a crash
   emails.py          writes the email for a playbook step
   formats.py         rupees and dates

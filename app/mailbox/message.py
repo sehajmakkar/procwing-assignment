@@ -1,5 +1,6 @@
 """Turns our emails into raw messages, and raw messages into text."""
 
+import logging
 import re
 from datetime import datetime
 from email import message_from_bytes, policy
@@ -7,9 +8,11 @@ from email.message import EmailMessage
 from email.utils import getaddresses
 from html.parser import HTMLParser
 
-from app.mailbox.base import IncomingEmail, OutgoingEmail
+from app.mailbox.base import Delivery, IncomingEmail, OutgoingEmail
 
 MARKER_HEADER = "X-Followup-Id"
+
+log = logging.getLogger(__name__)
 
 
 def with_tag(address: str, tag: str) -> str:
@@ -37,6 +40,15 @@ def build(email: OutgoingEmail, sender: str) -> EmailMessage:
 
 
 def parse(raw: bytes, id: str, thread_id: str, received_at: datetime) -> IncomingEmail:
+    """Never fails, because one broken email must not stop the agent from reading the others."""
+    try:
+        return _parse(raw, id, thread_id, received_at)
+    except Exception as error:
+        log.warning("An email could not be read (%s). It is kept without its text.", type(error))
+        return IncomingEmail(id, thread_id, "", (), "", "", received_at)
+
+
+def _parse(raw: bytes, id: str, thread_id: str, received_at: datetime) -> IncomingEmail:
     message = message_from_bytes(raw, policy=policy.default)
     senders = _addresses(message, "From")
     return IncomingEmail(
@@ -47,7 +59,24 @@ def parse(raw: bytes, id: str, thread_id: str, received_at: datetime) -> Incomin
         subject=str(message.get("Subject", "")),
         text=_text(message),
         received_at=received_at,
+        delivery=_delivery(message, senders[0] if senders else ""),
     )
+
+
+def _delivery(message: EmailMessage, sender: str) -> Delivery | None:
+    actions = [
+        str(section.get("Action", "")).strip().lower()
+        for part in message.walk()
+        if part.get_content_type() == "message/delivery-status"
+        for section in part.walk()
+        if section.get("Action")
+    ]
+    if "failed" in actions:
+        return Delivery.FAILED
+    if actions:
+        return Delivery.DELAYED
+    is_mail_server = sender.partition("@")[0] in {"mailer-daemon", "postmaster"}
+    return Delivery.FAILED if is_mail_server else None
 
 
 def _addresses(message: EmailMessage, *headers: str) -> list[str]:
@@ -76,27 +105,36 @@ class _TextOnly(HTMLParser):
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self.pieces: list[str] = []
+        self.lines: list[str] = [""]
         self._hidden_depth = 0
+        self._quote_depth = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in self.HIDDEN:
             self._hidden_depth += 1
         elif tag in self.LINE_BREAKS:
-            self.pieces.append("\n")
+            self._quote_depth += tag == "blockquote"
+            self._new_line()
 
     def handle_endtag(self, tag: str) -> None:
         if tag in self.HIDDEN:
             self._hidden_depth = max(0, self._hidden_depth - 1)
+        elif tag == "blockquote" and self._quote_depth:
+            self._quote_depth -= 1
+            self._new_line()
 
     def handle_data(self, data: str) -> None:
         if not self._hidden_depth:
-            self.pieces.append(re.sub(r"\s+", " ", data))
+            self.lines[-1] += re.sub(r"\s+", " ", data)
+
+    def _new_line(self) -> None:
+        """Marks quoted lines with >, as plain text emails do."""
+        self.lines.append("> " if self._quote_depth else "")
 
 
 def _html_to_text(html: str) -> str:
     parser = _TextOnly()
     parser.feed(html)
     parser.close()
-    lines = [line.strip() for line in "".join(parser.pieces).split("\n")]
+    lines = [line.strip() for line in parser.lines]
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines))

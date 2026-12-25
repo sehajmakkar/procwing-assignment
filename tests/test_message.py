@@ -4,8 +4,9 @@ from email.message import EmailMessage
 
 import pytest
 
-from app.mailbox.base import IncomingEmail, OutgoingEmail
+from app.mailbox.base import Delivery, IncomingEmail, OutgoingEmail
 from app.mailbox.message import build, parse, with_tag, without_tag
+from app.quotes import new_text
 
 
 def read(raw: bytes) -> IncomingEmail:
@@ -87,3 +88,51 @@ def test_a_line_break_cannot_add_a_header() -> None:
 def test_address_tags() -> None:
     assert with_tag("agent@gmail.com", "inv-101") == "agent+inv-101@gmail.com"
     assert without_tag(" Agent+inv-101@Gmail.com ") == "agent@gmail.com"
+
+
+def test_quoted_text_in_an_html_only_reply_is_marked() -> None:
+    message = EmailMessage()
+    message.set_content(
+        "<div>Paid.</div><div>On 24 Dec 2026, Agent &lt;agent@gmail.com&gt; wrote:</div>"
+        "<blockquote><p>Invoice INV-101 is due</p><blockquote>older</blockquote></blockquote>"
+        "<div>Thanks</div>",
+        subtype="html",
+    )
+
+    text = read(message.as_bytes()).text
+
+    assert "\n> Invoice INV-101 is due" in text
+    assert "\n> older" in text
+    assert new_text(text) == "Paid.\n\nThanks"
+
+
+def bounce(action: str) -> bytes:
+    return (
+        "From: Mail Delivery Subsystem <mailer-daemon@googlemail.com>\r\n"
+        "Subject: Delivery Status Notification\r\n"
+        'Content-Type: multipart/report; report-type=delivery-status; boundary="b"\r\n\r\n'
+        "--b\r\nContent-Type: text/plain\r\n\r\nAddress not found\r\n"
+        "--b\r\nContent-Type: message/delivery-status\r\n\r\n"
+        "Reporting-MTA: dns; googlemail.com\r\n\r\n"
+        f"Final-Recipient: rfc822; nobody@gmail.com\r\nAction: {action}\r\nStatus: 5.1.1\r\n"
+        "--b--\r\n"
+    ).encode()
+
+
+def test_notices_from_mail_servers_are_not_taken_for_replies() -> None:
+    assert read(bounce("failed")).delivery is Delivery.FAILED
+    assert read(bounce("delayed")).delivery is Delivery.DELAYED
+    assert read(b"From: postmaster@x.com\r\n\r\nUndeliverable").delivery is Delivery.FAILED
+    assert read(b"From: rakesh@x.com\r\n\r\nPaid").delivery is None
+
+
+def test_an_email_that_breaks_the_parser_is_kept_without_its_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail(*_: object, **__: object) -> None:
+        raise IndexError("a bug in the parser")
+
+    monkeypatch.setattr("app.mailbox.message.message_from_bytes", fail)
+    email = read(b"From: a@b.com\r\n\r\nPaid")
+
+    assert (email.id, email.thread_id, email.text) == ("1", "t", "")
