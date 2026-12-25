@@ -41,7 +41,7 @@ class Agent:
         mailbox: Mailbox | None = None,
         reader: Reader | None = None,
     ) -> None:
-        playbook = load_playbook(settings.playbook_file)
+        self.playbook = playbook = load_playbook(settings.playbook_file)
         rows = read_invoices(settings.invoices_file)
         self.clock = Clock(database, settings.clock_speed, settings.first_day, real)
         self.invoices = Invoices(database, self.clock, playbook, settings.silence_days)

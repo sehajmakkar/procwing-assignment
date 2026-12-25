@@ -9,13 +9,15 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app.clock import FASTEST
 from app.config import ROOT, MailboxKind, ReaderKind, Settings
 from app.db import Database
 from app.google_auth import GoogleLogin, LoginFailed
 from app.loop import Agent, Worker
+from app.workspace import Workspace, add_workspace_routes
 
 WEB_BUILD = ROOT / "web" / "dist"
 STATE_COOKIE = "gmail_login_state"
@@ -46,6 +48,13 @@ class AgentStatus(BaseModel):
     problem: str | None
     reading_problem: str | None
     """Why replies cannot be understood, for example because the Gemini key is wrong."""
+
+
+class AgentChange(BaseModel):
+    """Anything left out stays as it is."""
+
+    paused: bool | None = None
+    speed: float | None = Field(default=None, gt=0, le=FASTEST)
 
 
 def create_app(settings: Settings, web_build: Path = WEB_BUILD) -> FastAPI:
@@ -80,6 +89,17 @@ def create_app(settings: Settings, web_build: Path = WEB_BUILD) -> FastAPI:
             problem=worker.problem,
             reading_problem=agent.understanding.problem,
         )
+
+    @app.post("/api/agent")
+    def change_agent(change: AgentChange) -> AgentStatus:
+        if change.speed is not None:
+            agent.clock.set_speed(change.speed)
+        if change.paused is not None:
+            agent.clock.pause() if change.paused else agent.clock.resume()
+        return agent_status()
+
+    workspace = Workspace(database, agent.invoices, agent.replies, agent.playbook)
+    add_workspace_routes(app, workspace, agent.replies)
 
     if login is not None:
         _add_gmail_routes(app, login, settings.port)
