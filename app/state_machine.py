@@ -108,6 +108,9 @@ PAUSES_CHASING = {
 }
 
 
+ALREADY_WITH_A_PERSON = "A person is already handling this"
+
+
 class NotAllowed(Exception):
     """The action does not fit the invoice as it is now. Nothing was changed."""
 
@@ -129,6 +132,8 @@ class Reply:
     paid_inr: int | None = None
     """For a payment: how much they say they paid. None means they did not say."""
     reference: str | None = None
+    note: str = ""
+    """Anything else worth knowing, in full sentences."""
 
 
 @dataclass(frozen=True)
@@ -272,12 +277,13 @@ class Invoices:
             )
             match reply.kind:
                 case ReplyKind.OTHER:
-                    self._log_reply(db, invoice, reply, "Nothing to act on, so nothing changes")
+                    reason = _explained("Nothing to act on, so nothing changes", reply)
+                    self._log_reply(db, invoice, reply, reason)
                 case ReplyKind.PROMISE:
                     self._promise(db, invoice, reply)
                 case ReplyKind.DISPUTE:
                     self._hand_over(db, invoice, HandoffReason.DISPUTE, reply.words)
-                    reason = "The customer disputes the invoice"
+                    reason = _explained("The customer disputes the invoice", reply)
                     self._move(db, invoice, Status.DISPUTED, "agent", reason, words=reply.words)
                 case ReplyKind.PAID:
                     self._claim_payment(db, invoice, reply)
@@ -293,7 +299,7 @@ class Invoices:
             finished = db.execute(
                 "SELECT invoice_no FROM invoice"
                 " WHERE status = ? AND next_step IS NULL AND next_action_at <= ?"
-                " AND invoice_no NOT IN (SELECT invoice_no FROM waiting_reply)"
+                " AND invoice_no NOT IN (SELECT invoice_no FROM held_back)"
                 " ORDER BY invoice_no",
                 (Status.CHASING, to_text(now)),
             ).fetchall()
@@ -387,9 +393,10 @@ class Invoices:
         reason = "The customer promised " + " and ".join(
             f"{rupees(amount)} by {due_on:%d %b %Y}" for due_on, amount in plan
         )
+        reason = _explained(reason, reply)
         if invoice.status in WITH_A_PERSON:
             self._update_words(db, invoice.invoice_no, reply.words)
-            self._log_reply(db, invoice, reply, f"{reason}. A person is already handling this")
+            self._log_reply(db, invoice, reply, f"{reason} {ALREADY_WITH_A_PERSON}")
         else:
             self._move(db, invoice, Status.PROMISED, "agent", reason, words=reply.words)
 
@@ -411,14 +418,16 @@ class Invoices:
             plan = self._save_promises(db, invoice, reply, already_paid=reply.paid_inr or 0)
             for due_on, promised in plan:
                 reason += f", and will pay {rupees(promised)} by {due_on:%d %b %Y}"
+        reason = _explained(reason, reply)
         self._hand_over(db, invoice, HandoffReason.SAYS_PAID, reply.words)
         self._move(db, invoice, Status.AWAITING_CONFIRMATION, "agent", reason, words=reply.words)
 
     def _pause(self, db: sqlite3.Connection, invoice: Invoice, reply: Reply) -> None:
         handoff, reason = PAUSES_CHASING[reply.kind]
+        reason = _explained(reason, reply)
         if invoice.status in WITH_A_PERSON:
             self._update_words(db, invoice.invoice_no, reply.words)
-            self._log_reply(db, invoice, reply, f"{reason}. A person is already handling this")
+            self._log_reply(db, invoice, reply, f"{reason} {ALREADY_WITH_A_PERSON}")
             return
         self._hand_over(db, invoice, handoff, reply.words)
         self._move(db, invoice, Status.NEEDS_REVIEW, "agent", reason, words=reply.words)
@@ -607,11 +616,34 @@ class Invoices:
     def _close_handoff(
         self, db: sqlite3.Connection, invoice_no: str, resolution: PersonAction, note: str | None
     ) -> None:
+        handoff = self.open_handoff(invoice_no)
         db.execute(
             "UPDATE handoff SET closed_at = ?, resolution = ?, note = ?"
             " WHERE invoice_no = ? AND closed_at IS NULL",
             (self._now_text(), resolution, note, invoice_no),
         )
+        if (
+            handoff
+            and handoff.reason is HandoffReason.ASKED_TO_STOP
+            and resolution is not PersonAction.RESUME
+        ):
+            self._ask_about_the_others(db, invoice_no, handoff.customer_words)
+
+    def _ask_about_the_others(
+        self, db: sqlite3.Connection, invoice_no: str, words: str | None
+    ) -> None:
+        """Finishing one invoice is not permission to email the customer about the others."""
+        others = db.execute(
+            "SELECT invoice_no FROM invoice WHERE status = ? AND invoice_no <> ?"
+            " AND customer_id = (SELECT customer_id FROM invoice WHERE invoice_no = ?)"
+            " ORDER BY invoice_no",
+            (Status.CHASING, invoice_no, invoice_no),
+        ).fetchall()
+        for row in others:
+            other = self._load(db, row["invoice_no"])
+            self._hand_over(db, other, HandoffReason.ASKED_TO_STOP, words)
+            reason = f"The customer asked us to stop emailing, in a reply about {invoice_no}"
+            self._move(db, other, Status.NEEDS_REVIEW, "agent", reason)
 
     def _log_reply(
         self, db: sqlite3.Connection, invoice: Invoice, reply: Reply, reason: str
@@ -678,6 +710,10 @@ class Invoices:
             next_action_at=from_text(row["next_action_at"]) if row["next_action_at"] else None,
             replied_this_round=bool(row["replied_this_round"]),
         )
+
+
+def _explained(reason: str, reply: Reply) -> str:
+    return f"{reason}. {reply.note}" if reply.note else reason
 
 
 def _with_note(reason: str, note: str | None) -> str:

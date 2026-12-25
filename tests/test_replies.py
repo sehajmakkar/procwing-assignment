@@ -12,6 +12,7 @@ from app.loop import LOCAL_CUSTOMER_INBOX, Agent
 from app.mailbox.local import ADDRESS, LocalMailbox
 from app.matcher import INVOICE_NUMBER
 from app.quotes import new_text
+from app.reader import Answer, Question, Reader, ReaderUnavailable
 from app.state_machine import HandoffReason, NotAllowed, Status
 from scripts.play_customers import answer
 from scripts.samples import read_samples
@@ -20,14 +21,27 @@ SAMPLES = read_samples()
 STRANGER = "someone@gmail.com"
 
 
+class NobodyReads:
+    """Keeps replies waiting, so these tests see only the matching."""
+
+    def read(self, question: Question) -> Answer:
+        raise ReaderUnavailable("not in this test")
+
+
 class World:
     """All 43 invoices, after the first reminder has gone out to everyone."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, reader: Reader | None = None) -> None:
         self.moment = datetime(2026, 12, 21, 4, tzinfo=UTC)
         self.database = Database(settings.database_path)
         self.mailbox = LocalMailbox(self.database)
-        self.agent = Agent(settings, self.database, real=lambda: self.moment, mailbox=self.mailbox)
+        self.agent = Agent(
+            settings,
+            self.database,
+            real=lambda: self.moment,
+            mailbox=self.mailbox,
+            reader=reader or NobodyReads(),
+        )
 
     def rows(self, sql: str, *values: object) -> list[sqlite3.Row]:
         with self.database.transaction() as db:

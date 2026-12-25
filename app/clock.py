@@ -95,6 +95,21 @@ class Clock:
             moment += passed * setting.speed
         return moment.astimezone(UTC)
 
+    def at(self, moment: datetime) -> datetime:
+        """The agent's time at a recent real moment, such as when an email arrived.
+
+        If that was before the last change of speed or a restart, only a clock at normal speed can
+        tell. A fast clock was stopped, so it gives the time it stopped at. It is never later than
+        now, even if the sender's clock is ahead of ours.
+        """
+        setting = self._setting
+        passed = moment - setting.real_anchor
+        if passed < timedelta() and (setting.speed != 1 or setting.paused):
+            passed = timedelta()
+        if setting.paused:
+            passed = timedelta()
+        return min((setting.agent_anchor + passed * setting.speed).astimezone(UTC), self.now())
+
     def remember(self) -> None:
         """Saves the current time, so a restart in fast mode continues from here."""
         with self._database.transaction() as db:

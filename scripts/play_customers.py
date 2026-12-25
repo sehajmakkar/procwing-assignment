@@ -35,6 +35,7 @@ def answer(database: Database, sample: Sample) -> bool:
     message["From"] = f"{ours['contact_name']} <{LOCAL_CUSTOMER_INBOX}>"
     message["To"] = with_tag(ADDRESS, invoice_no.lower())
     message["Subject"] = f"Re: {ours['subject']}"
+    # The answers saved for the samples are for these exact words, so they must stay as they are.
     message.set_content(
         f"{sample.text}\n\nOn Mon, 21 Dec 2026 at 09:00, <{ADDRESS}> wrote:\n\n{quoted}\n"
     )

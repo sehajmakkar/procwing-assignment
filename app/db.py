@@ -176,6 +176,25 @@ MIGRATIONS = [
     ALTER TABLE mail_position
         ADD COLUMN checked_at TEXT NOT NULL DEFAULT '2026-12-24T00:00:00.000+00:00';
     """,
+    # Understanding replies. said_at is agent time, because "tomorrow" is counted from it.
+    # try_again_at is real time, because the model lives in the real world.
+    """
+    ALTER TABLE incoming_email ADD COLUMN said_at TEXT;
+    ALTER TABLE incoming_email ADD COLUMN bad_answers INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE incoming_email ADD COLUMN failed_calls INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE incoming_email ADD COLUMN try_again_at TEXT;
+    ALTER TABLE incoming_email ADD COLUMN answer TEXT;
+    ALTER TABLE incoming_email ADD COLUMN read_by TEXT;
+    UPDATE incoming_email SET said_at = received_at;
+
+    CREATE VIEW held_back AS
+        SELECT invoice_no FROM waiting_reply
+        UNION
+        SELECT invoice_no FROM invoice WHERE customer_id IN (
+            SELECT customer_id FROM handoff JOIN invoice USING (invoice_no)
+            WHERE closed_at IS NULL AND reason IN ('asked_to_stop', 'unreadable')
+        );
+    """,
 ]
 
 

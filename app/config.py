@@ -60,11 +60,20 @@ class Settings(BaseSettings):
     token_encryption_key: SecretStr | None = None
     customer_inbox: str | None = None
     gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_backup_model: str | None = "gemini-3.1-flash-lite"
+    replies_per_minute: int = Field(default=10, ge=1, le=600)
 
     @property
     def sends_email(self) -> bool:
         """Real email starts only when someone asks for it. The local mailbox reaches nobody."""
         return self.mailbox is MailboxKind.LOCAL if self.sending is None else self.sending
+
+    @property
+    def first_day(self) -> date | None:
+        """The sample replies were written around 22 December 2026, so that is when they fit."""
+        trying_it_out = self.mailbox is MailboxKind.LOCAL and self.reader is ReaderKind.SAVED
+        return self.start_date or (date(2026, 12, 21) if trying_it_out else None)
 
     @field_validator("customer_inbox")
     @classmethod

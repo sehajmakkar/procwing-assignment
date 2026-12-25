@@ -44,6 +44,8 @@ class AgentStatus(BaseModel):
     sent_today: int
     daily_limit: int
     problem: str | None
+    reading_problem: str | None
+    """Why replies cannot be understood, for example because the Gemini key is wrong."""
 
 
 def create_app(settings: Settings, web_build: Path = WEB_BUILD) -> FastAPI:
@@ -76,6 +78,7 @@ def create_app(settings: Settings, web_build: Path = WEB_BUILD) -> FastAPI:
             sent_today=agent.outbox.sent_today(),
             daily_limit=agent.daily_limit,
             problem=worker.problem,
+            reading_problem=agent.understanding.problem,
         )
 
     if login is not None:

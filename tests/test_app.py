@@ -5,9 +5,11 @@ import time
 import urllib.request
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
-from app.config import ROOT, Settings
+from app.__main__ import main
+from app.config import ROOT, Settings, load_settings
 from app.main import create_app
 
 
@@ -33,20 +35,17 @@ def test_serves_the_built_page_without_hiding_the_api(
     assert client.get("/api/health").json()["status"] == "ok"
 
 
-def test_program_stops_with_a_clear_message_when_a_secret_is_missing() -> None:
-    result = subprocess.run(
-        [sys.executable, "-m", "app"],
-        cwd=ROOT,
-        env={"READER": "gemini", "GEMINI_API_KEY": ""},
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
+def test_program_stops_with_a_clear_message_when_a_secret_is_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Without the developer's .env. If it held a key, this would start the real program.
+    monkeypatch.setattr("app.__main__.load_settings", lambda: load_settings(env_file=None))
+    monkeypatch.setenv("READER", "gemini")
 
-    assert result.returncode == 1
-    assert "GEMINI_API_KEY" in result.stderr
-    assert "Traceback" not in result.stderr
+    with pytest.raises(SystemExit) as stopped:
+        main()
+
+    assert "GEMINI_API_KEY" in str(stopped.value)
 
 
 def test_program_stops_with_a_clear_message_when_the_invoices_are_wrong(tmp_path: Path) -> None:

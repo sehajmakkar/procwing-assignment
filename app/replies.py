@@ -9,6 +9,7 @@ import logging
 import sqlite3
 from enum import StrEnum
 
+from app.clock import Clock, from_text, to_text
 from app.db import Database
 from app.mailbox.base import Delivery
 from app.matcher import Clue, Match, ReplyFacts, match
@@ -31,8 +32,11 @@ class ReplyState(StrEnum):
 
 
 class Replies:
-    def __init__(self, database: Database, invoices: Invoices, customer_inbox: str) -> None:
+    def __init__(
+        self, database: Database, invoices: Invoices, clock: Clock, customer_inbox: str
+    ) -> None:
         self._database = database
+        self._clock = clock
         self._invoices = invoices
         self._customer_inbox = customer_inbox
 
@@ -107,9 +111,12 @@ class Replies:
 
     def _save(self, db: sqlite3.Connection, message_id: str, text: str, found: Match) -> None:
         state = ReplyState.MATCHED if found.invoice_no else ReplyState.UNMATCHED
+        received_at = db.execute(
+            "SELECT received_at FROM incoming_email WHERE message_id = ?", (message_id,)
+        ).fetchone()["received_at"]
         db.execute(
             "UPDATE incoming_email SET state = ?, new_text = ?, customer_id = ?, invoice_no = ?,"
-            " matched_by = ?, match_reason = ? WHERE message_id = ?",
+            " matched_by = ?, match_reason = ?, said_at = ? WHERE message_id = ?",
             (
                 state,
                 text,
@@ -117,6 +124,7 @@ class Replies:
                 found.invoice_no,
                 found.clue,
                 found.reason,
+                to_text(self._clock.at(from_text(received_at))),
                 message_id,
             ),
         )

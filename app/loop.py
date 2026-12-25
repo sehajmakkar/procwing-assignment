@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Protocol
 
 from app.clock import Clock, real_now
-from app.config import MailboxKind, Settings
+from app.config import ROOT, MailboxKind, ReaderKind, Settings
 from app.db import Database
 from app.google_auth import GoogleLogin
 from app.inbox import Inbox
@@ -17,11 +17,14 @@ from app.mailbox.gmail import GmailMailbox
 from app.mailbox.local import LocalMailbox
 from app.outbox import Outbox
 from app.playbook import load_playbook
+from app.reader import GeminiReader, Reader, SavedReader
 from app.replies import Replies
 from app.state_machine import Invoices
+from app.understanding import Understanding
 
 LOCAL_CUSTOMER_INBOX = "customers@local.test"
 LONGEST_WAIT_SECONDS = 60.0
+SAVED_ANSWERS = ROOT / "evals" / "answers" / "gemini-3.5-flash-lite.json"
 
 log = logging.getLogger(__name__)
 
@@ -36,10 +39,11 @@ class Agent:
         login: GoogleLogin | None = None,
         real: Callable[[], datetime] = real_now,
         mailbox: Mailbox | None = None,
+        reader: Reader | None = None,
     ) -> None:
         playbook = load_playbook(settings.playbook_file)
         rows = read_invoices(settings.invoices_file)
-        self.clock = Clock(database, settings.clock_speed, settings.start_date, real)
+        self.clock = Clock(database, settings.clock_speed, settings.first_day, real)
         self.invoices = Invoices(database, self.clock, playbook, settings.silence_days)
         self.sending = settings.sends_email
         self.daily_limit = settings.daily_email_limit
@@ -52,7 +56,14 @@ class Agent:
                 mailbox = LocalMailbox(database)
         self._mailbox = mailbox
         self.inbox = Inbox(database, mailbox, real)
-        self.replies = Replies(database, self.invoices, customer_inbox)
+        self.replies = Replies(database, self.invoices, self.clock, customer_inbox)
+        self.understanding = Understanding(
+            database,
+            self.invoices,
+            reader or _reader(settings),
+            real,
+            settings.replies_per_minute if settings.reader is ReaderKind.GEMINI else 600,
+        )
         self.outbox = Outbox(
             database,
             self.clock,
@@ -74,10 +85,21 @@ class Agent:
         self.clock.remember()
         self.inbox.check()
         self.replies.match_new(self._mailbox.address())
+        self.understanding.read_next()
         self.outbox.settle_unsure()
         self.invoices.pass_time()
         if self.sending and not self.clock.paused:
             self.outbox.send_next()
+
+
+def _reader(settings: Settings) -> Reader:
+    if settings.reader is ReaderKind.SAVED:
+        return SavedReader(SAVED_ANSWERS)
+    assert settings.gemini_api_key is not None  # noqa: S101
+    models = [settings.gemini_model]
+    if settings.gemini_backup_model and settings.gemini_backup_model not in models:
+        models.append(settings.gemini_backup_model)
+    return GeminiReader(settings.gemini_api_key.get_secret_value(), models)
 
 
 class HasTurns(Protocol):

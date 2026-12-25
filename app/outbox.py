@@ -110,7 +110,7 @@ class Outbox:
         row = db.execute(
             "SELECT invoice_no FROM invoice"
             " WHERE status = ? AND next_step IS NOT NULL AND next_action_at <= ?"
-            " AND invoice_no NOT IN (SELECT invoice_no FROM waiting_reply)"
+            " AND invoice_no NOT IN (SELECT invoice_no FROM held_back)"
             " AND NOT EXISTS (SELECT 1 FROM outbound_email AS email"
             "  WHERE email.invoice_no = invoice.invoice_no AND email.state <> 'not_sent'"
             "  AND email.round = invoice.round AND email.step = invoice.next_step)"
