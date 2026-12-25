@@ -89,6 +89,11 @@ class Understanding:
             self._try_later(row, "failed_calls", FAILED_CALLS_ALLOWED, str(error))
         except (BadAnswer, NotAllowed, ValueError) as error:
             self._try_later(row, "bad_answers", BAD_ANSWERS_ALLOWED, str(error))
+        except sqlite3.OperationalError:  # the disk or the database, so not about this reply
+            raise
+        except Exception:  # a mistake of ours must not hold up every other customer
+            log.exception("A reply could not be processed")
+            self._try_later(row, "bad_answers", BAD_ANSWERS_ALLOWED, "It could not be processed")
         return True
 
     def _next_reply(self, now: datetime) -> sqlite3.Row | None:

@@ -305,3 +305,18 @@ def test_resuming_continues_both(world: World, reader: FakeReader) -> None:
     assert world.agent.invoices.open_handoff("INV-143") is None
     assert status(world, "INV-143") is Status.CHASING
     assert world.rows("SELECT * FROM held_back") == []
+
+
+def test_a_reply_that_breaks_the_program_goes_to_a_person(world: World, reader: FakeReader) -> None:
+    """A mistake in our own code must not stop the agent for everyone else."""
+    reader.answers = [KeyError("a bug"), KeyError("a bug"), KeyError("a bug")]
+    world.receive("Something odd", world.thread("INV-101"))
+    for _ in range(3):
+        later(world, minutes=5)
+
+    assert status(world, "INV-101") is Status.NEEDS_REVIEW
+    assert "It could not be processed, after 3 tries" in reason(world, "INV-101")
+    reader.answers = [says("dispute", "INV-104")]
+    world.receive("Wrong rate", world.thread("INV-104"))
+    later(world, minutes=5)
+    assert status(world, "INV-104") is Status.DISPUTED
