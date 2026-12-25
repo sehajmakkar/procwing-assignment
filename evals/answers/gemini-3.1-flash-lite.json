@@ -1279,6 +1279,23 @@
      }
     ]
    }
+  },
+  "INV-120: Thank you for writing to us. Our office is closed from 24 December to 1 January. We will respond on our return.": {
+   "tries": 1,
+   "answer": {
+    "summary": "The customer sent an automated out-of-office reply stating that their office is closed until January 1st.",
+    "statements": [
+     {
+      "kind": "other",
+      "invoices": [
+       "INV-120"
+      ],
+      "promises": [],
+      "paid_inr": null,
+      "reference": null
+     }
+    ]
+   }
   }
  }
 }
