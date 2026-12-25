@@ -1,6 +1,6 @@
 # Design
 
-> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, the loop that sends the playbook, matching each reply to its invoice, and understanding replies with Gemini. Everything else below, mainly the workspace page, is planned.
+> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, the loop that sends the playbook, matching each reply to its invoice, understanding replies with Gemini, and the workspace page. A final check of the whole system comes next.
 
 This document covers the main decisions and how they were reached. For the parts and how they connect, see [architecture.md](architecture.md).
 
@@ -165,6 +165,12 @@ The reason is **fit**: most of the work happens in the background, not in respon
 
 The reason is **ease of building a good interface**. The cost is a JSON API and a build step. To keep that small, the browser holds no rules: it shows what the API returns and asks the API to act.
 
+Three choices make the page safe to use:
+
+- **Every action says what the person was looking at.** If anything has happened to the invoice since, the action is refused. One rule covers double clicks, two open tabs, and a reply that arrives while someone is deciding.
+- **Every action is confirmed in a dialog** that says what will happen, because most of them send an email or cannot be undone.
+- **A smaller payment needs an answer:** is the rest still owed, or is the invoice settled? The agent does not assume either.
+
 ### 4. SQLite with plain SQL
 
 A status change and its activity entry must be saved together or not at all. SQLite gives that with nothing to install. Postgres is stronger with many writers, and here there is one. With so few tables, plain SQL is easier to follow than an ORM.
@@ -255,6 +261,7 @@ flowchart LR
 - **On every push:** code checks, unit tests, and full runs that use the local mailbox and saved model answers.
 - **By hand:** checks against real Gmail and Gemini. They need secrets and can fail for outside reasons, so they stay out of the pipeline.
 - **The rules** are tested in every combination of status, reply and action, and then with 150 random histories that check no invoice gets stuck.
+- **The page** is tested by using it as a person would: clicking, typing, and once with the keyboard alone.
 - **The tests are tested too:** important rules are broken on purpose in a copy, to confirm that a test fails.
 - **Reading accuracy** is scored on the 41 samples, and separately on 20 new replies. The expected results were written before the prompt. Real Gemini answers are saved and scored again on every push.
 

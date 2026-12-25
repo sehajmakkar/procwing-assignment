@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, the loop that sends the playbook, matching each reply to its invoice, and understanding replies with Gemini. Everything else below, mainly the workspace page, is planned.
+> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, the loop that sends the playbook, matching each reply to its invoice, understanding replies with Gemini, and the workspace page. A final check of the whole system comes next.
 
 The follow-up agent chases overdue invoices by email, reads the replies, acts on them, and hands the cases that need a person to a web workspace. For the reasons behind these choices, see [design.md](design.md).
 
@@ -52,7 +52,7 @@ The agent and the person both change invoices through the same state machine, so
 | **Field checks** | Refuse any date, amount, reference or invoice the reply does not back up, and turn the rest into one decision per invoice | Trust the model |
 | **State machine** | Decides the new status, records why | Call email or the model |
 | **Clock** | Gives the current time, at normal or fast speed | – |
-| **API** | Gives the page its data and passes on the person's actions | Contain its own rules |
+| **API** | Gives the page its data, says which actions fit, and passes on what the person chose | Contain its own rules |
 | **Workspace** | A React page with the three views and their actions | Decide what an action does |
 
 ## Connecting Gmail
@@ -207,7 +207,7 @@ erDiagram
 - The model's exact answer and the model's name are kept with each reply, so any decision can be traced.
 - Two small tables are not shown: the encrypted Gmail login, with the point last read up to, and the clock's position.
 
-## Planned layout
+## Layout
 
 ```text
 app/
@@ -232,7 +232,7 @@ app/
   db.py              tables and queries
   google_auth.py     login, encrypted tokens, reconnecting
   mailbox/           base.py, message.py, gmail.py, local.py
-  api.py             JSON routes for the workspace
+  workspace.py       what the page shows, and the person's actions
 web/                 React workspace: TypeScript, Vite, Tailwind
 scripts/             private-file check, encryption key, Gmail trial, demo of the rules, reset, live checks, sample customers, scoring the model
 evals/               expected results, saved Gemini answers and the accuracy report
@@ -240,6 +240,30 @@ tests/               base, flow and live tests
 .github/workflows/   checks run on every push
 invoices.csv, playbook.json, sample_replies.md
 ```
+
+## A person's decision
+
+```mermaid
+sequenceDiagram
+    participant P as Person
+    participant W as Workspace
+    participant A as Agent API
+    participant S as State machine
+
+    W->>A: What needs attention?
+    A-->>W: Each case, the actions that fit, and the number of its newest activity
+    P->>W: Chooses an action
+    W->>A: The action, with that number
+    alt Nothing has happened since
+        A->>S: Apply it
+        S-->>A: New status, saved with its reason
+        A-->>W: Done, and every view refreshes
+    else A reply arrived, or someone already acted
+        A-->>W: Refused, with the reason. Nothing changes
+    end
+```
+
+The number makes a second click harmless. It also stops a decision based on a page that is out of date.
 
 ## When something goes wrong
 
@@ -267,5 +291,5 @@ invoices.csv, playbook.json, sample_replies.md
 ## Limits
 
 - It is built for one company, one mailbox and one machine.
-- The workspace has no login and is reachable only from the computer it runs on.
+- The workspace has no login and is reachable only from the computer it runs on. Other websites open in the same browser cannot use it.
 - It cannot see a bank account. A payment counts as received only when a person says so.

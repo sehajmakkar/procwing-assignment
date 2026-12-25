@@ -27,6 +27,18 @@ test('shows who, which invoice, how much, why, and what they said', async () => 
   expect(screen.getByRole('link', { name: 'Needs attention (1)' })).toBeInTheDocument()
 })
 
+test('says which other invoices wait for the decision', async () => {
+  const item = { ...NO_REPLY, also_on_hold: ['INV-116', 'INV-117'] }
+  openPage({ '/api/attention': { invoices: [item, SAYS_PAID], replies: [] } })
+
+  expect(
+    within(await card(/INV-115/)).getByText(
+      'No email goes out about INV-116, INV-117 until you decide.',
+    ),
+  ).toBeInTheDocument()
+  expect(within(await card(/INV-104/)).queryByText(/No email goes out/)).not.toBeInTheDocument()
+})
+
 test('offers exactly the actions the agent allows', async () => {
   openPage({ '/api/attention': { invoices: [SAYS_PAID, NO_REPLY], replies: [] } })
 

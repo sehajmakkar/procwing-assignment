@@ -2,7 +2,7 @@
 
 An agent that chases overdue invoices by email, reads what customers reply, acts on each reply, and hands the cases that need a person to a simple workspace.
 
-> **In progress.** Built so far: settings, a status page, automated checks, Google sign-in, sending and reading email, the rules that decide what happens to each invoice, running the playbook, matching each reply to its invoice, and understanding replies. The workspace comes next.
+> **In progress.** Built so far: settings, a status page, automated checks, Google sign-in, sending and reading email, the rules that decide what happens to each invoice, running the playbook, matching each reply to its invoice, understanding replies, and the workspace. A final check of the whole system comes next.
 
 ## Run it
 
@@ -22,9 +22,11 @@ uv run python -m app
 
 Open <http://127.0.0.1:8000>. No credentials are needed: by default the agent uses a local mailbox, which sends nothing to anyone, and saved answers. Its calendar then starts on 21 December 2026, because the sample replies were written around that date.
 
+The page has three views: **Needs attention**, where a person decides, **All invoices** and **Activity**. An invoice number opens the history of that invoice.
+
 ### Change the speed
 
-The playbook takes 7 days, plus 3 days to wait for an answer. To see all of it in about 12 minutes, copy `.env.example` to `.env` and set one day to pass every minute:
+The playbook takes 7 days, plus 3 days to wait for an answer. To see all of it in about 12 minutes, choose **A day a minute** at the top of the page. To start at that speed every time, copy `.env.example` to `.env` and set:
 
 ```ini
 CLOCK_SPEED=1440
@@ -46,7 +48,7 @@ uv run python -m scripts.demo_rules
 
 ## Answer as the customers
 
-With the agent running on the local mailbox, this answers its emails with the replies in `sample_replies.md`. Give numbers to send only some of them:
+With the agent running on the local mailbox, this answers its emails with the replies in `sample_replies.md`. It skips customers who have not had an email yet, and the first 43 emails take about a minute and a half. Give numbers to send only some of them:
 
 ```bash
 uv run python -m scripts.play_customers all

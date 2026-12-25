@@ -66,6 +66,13 @@ test('says when nothing is being sent, and why', async () => {
   expect(screen.getByText(/^Off/)).toBeInTheDocument()
 })
 
+test('says when replies cannot be read', async () => {
+  renderWithGmail(NOT_CONNECTED, { reading_problem: 'Google refused the Gemini key' })
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Google refused the Gemini key')
+  expect(screen.getByText('Running')).toBeInTheDocument()
+})
+
 test('says so when the agent cannot be reached', async () => {
   renderApp(async () => {
     throw new TypeError('Failed to fetch')

@@ -57,7 +57,7 @@ export function ActionDialog({ invoice, action, claimed, noteNeeded, onClose, on
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!send.isPending) send.mutate()
+    send.mutate()
   }
 
   return (

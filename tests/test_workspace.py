@@ -323,7 +323,9 @@ def test_activity_can_be_read_to_the_very_beginning(page: Page) -> None:
 
 
 def test_activity_for_one_invoice(page: Page) -> None:
-    entries = page.get("activity?invoice_no=INV-104")["entries"]
+    answer = page.get("activity?invoice_no=INV-104")
+    entries = answer["entries"]
+    assert answer["older"] is None  # there is nothing more to ask for
     assert {entry["invoice_no"] for entry in entries} == {"INV-104"}
     assert entries[-1]["action"] == "Started chasing"
 
