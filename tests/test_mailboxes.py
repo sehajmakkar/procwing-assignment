@@ -5,13 +5,14 @@ import socket
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from app.config import Settings
 from app.db import Database
 from app.google_auth import GoogleLogin
+from app.inbox import Inbox
 from app.mailbox.base import (
     EmailRefused,
     Mailbox,
@@ -255,3 +256,50 @@ def test_the_network_library_never_sends_an_email_again_by_itself(
             SendOnceHttp(timeout=5).request(address, method)
 
     assert len(received) == times_received
+
+
+def test_a_full_check_finds_only_recent_replies_in_order(
+    gmail: GmailMailbox, google: FakeGoogle
+) -> None:
+    cutoff = datetime(2026, 12, 25, 12, tzinfo=UTC)
+    google.received_at_ms = int(cutoff.timestamp() * 1000) - 60_000
+    google.deliver(reply("too old"), "t")
+    google.received_at_ms = int(cutoff.timestamp() * 1000) + 60_000
+    for text in ("first", "second", "third"):
+        google.deliver(reply(text), "t")
+    google.deliver(reply("in spam"), "t", labels=("SPAM",))
+    google.deliver(reply("deleted"), "t", labels=("TRASH",))
+    gmail.send(REMINDER)
+
+    new = gmail.fetch_after(cutoff)
+
+    assert [email.text for email in new.emails] == ["first", "second", "third", "in spam"]
+    assert new.position == gmail.current_position()
+
+
+@pytest.mark.parametrize("already_seen", [0, 1])
+def test_nothing_is_missed_or_repeated_when_the_position_is_too_old(
+    gmail: GmailMailbox, google: FakeGoogle, database: Database, already_seen: int
+) -> None:
+    start = datetime(2026, 12, 25, 12, tzinfo=UTC)
+    moment = start
+    inbox = Inbox(database, gmail, real=lambda: moment)
+    google.received_at_ms = int(start.timestamp() * 1000) - 60_000
+    google.deliver(reply("from before the agent started"), "t")
+    inbox.check()
+    google.received_at_ms = int(start.timestamp() * 1000) + 60_000
+    google.deliver(reply("one"), "t")
+    if already_seen:
+        moment = start + timedelta(minutes=2)
+        inbox.check()
+    google.received_at_ms = int(start.timestamp() * 1000) + 20 * 86_400_000
+    google.deliver(reply("two"), "t")
+    moment = start + timedelta(days=30)
+    with database.transaction() as db:
+        db.execute("UPDATE mail_position SET position = '5'")  # Gmail answers 404 to this
+
+    assert inbox.check() == 2 - already_seen
+    assert inbox.check() == 0  # the new position works again
+    with database.transaction() as db:
+        texts = [row["text"] for row in db.execute("SELECT text FROM incoming_email")]
+    assert texts == ["one", "two"]

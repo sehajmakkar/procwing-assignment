@@ -57,6 +57,14 @@ class LocalMailbox:
         ]
         return NewMail(emails=emails, position=str(rows[-1]["id"]) if rows else position)
 
+    def fetch_after(self, moment: datetime) -> NewMail:
+        with self._database.transaction() as db:
+            before = db.execute(
+                "SELECT max(id) FROM local_message WHERE received_at_ms < ?",
+                (int(moment.timestamp() * 1000),),
+            ).fetchone()[0]
+        return self.fetch_since(str(before or 0))
+
     def _save(self, raw: bytes, direction: str, thread_id: str | None) -> str:
         with self._database.transaction() as db:
             cursor = db.execute(

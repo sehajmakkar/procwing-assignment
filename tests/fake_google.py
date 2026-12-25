@@ -21,6 +21,7 @@ class FakeGoogle:
         self.login_withdrawn = False
         self.fail_next: tuple[int, str] | None = None
         self.lose_next_answer = False
+        self.received_at_ms = 1798200000000
 
     def http(self) -> "FakeGoogle":
         return self
@@ -31,7 +32,7 @@ class FakeGoogle:
             "id": id,
             "threadId": thread_id or f"t-{id}",
             "labelIds": list(labels),
-            "internalDate": "1798200000000",
+            "internalDate": str(self.received_at_ms),
             "raw": base64.urlsafe_b64encode(raw).decode(),
             "payload": {
                 "headers": [
@@ -77,12 +78,17 @@ class FakeGoogle:
         raise AssertionError(f"unexpected request: {method} {uri}")
 
     def _list(self, query: dict[str, str]) -> tuple[httplib2.Response, bytes]:
-        after = int(query["q"].removeprefix("after:")) * 1000
+        words = query["q"].split()
+        after = int(words[0].removeprefix("after:")) * 1000
+        excluded = {word.removeprefix("-in:").upper().rstrip("S") for word in words[1:]}
         offset = int(query.get("pageToken", 0))
         found = [
             {"id": message["id"], "threadId": message["threadId"]}
             for message in reversed(self.messages.values())
-            if query["labelIds"] in message["labelIds"] and int(message["internalDate"]) >= after
+            if query.get("labelIds", message["labelIds"][0]) in message["labelIds"]
+            and not excluded & set(message["labelIds"])
+            and ("SPAM" not in message["labelIds"] or query.get("includeSpamTrash") == "true")
+            and int(message["internalDate"]) >= after
         ]
         answer: dict[str, Any] = {"messages": found[offset : offset + PAGE_SIZE]}
         if offset + PAGE_SIZE < len(found):

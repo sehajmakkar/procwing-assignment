@@ -89,3 +89,6 @@ class Mailbox(Protocol):
 
     def fetch_since(self, position: str) -> NewMail:
         """Mail received after the position, oldest first. Never includes our own emails."""
+
+    def fetch_after(self, moment: datetime) -> NewMail:
+        """The slower full check, for when the position is too old."""

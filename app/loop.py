@@ -51,7 +51,7 @@ class Agent:
             else:
                 mailbox = LocalMailbox(database)
         self._mailbox = mailbox
-        self.inbox = Inbox(database, mailbox)
+        self.inbox = Inbox(database, mailbox, real)
         self.replies = Replies(database, self.invoices, customer_inbox)
         self.outbox = Outbox(
             database,

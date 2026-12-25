@@ -120,6 +120,32 @@ class GmailMailbox:
         emails = [email for id in ids if (email := self._read(id)) is not None]
         return NewMail(emails=emails, position=newest)
 
+    def fetch_after(self, moment: datetime) -> NewMail:
+        # The position is read first, so mail arriving during the check is seen again next time.
+        position = self.current_position()
+        after = int(moment.timestamp())
+        ids: list[str] = []
+        page: str | None = None
+        while True:
+            answer = self._received_since(after, page)
+            ids += [item["id"] for item in answer.get("messages", [])]
+            page = answer.get("nextPageToken")
+            if not page:
+                break
+        emails = [email for id in reversed(ids) if (email := self._read(id)) is not None]
+        return NewMail(emails=emails, position=position)
+
+    def _received_since(self, after: int, page: str | None) -> dict[str, Any]:
+        # Gmail may put a real reply in Spam, so Spam is included and the rest is left out.
+        return self._call(
+            lambda gmail: gmail.messages().list(
+                userId="me",
+                q=f"after:{after} -in:sent -in:drafts -in:trash",
+                includeSpamTrash=True,
+                pageToken=page,
+            )
+        )
+
     def raw_message(self, id: str) -> bytes:
         answer = self._call(lambda gmail: gmail.messages().get(userId="me", id=id, format="raw"))
         return base64.urlsafe_b64decode(answer["raw"])
@@ -164,6 +190,8 @@ class GmailMailbox:
                 lambda gmail: gmail.messages().get(userId="me", id=id, format="raw")
             )
         except _NotFound:  # deleted between the two requests
+            return None
+        if NOT_INCOMING & set(answer.get("labelIds", [])):
             return None
         return parse(
             base64.urlsafe_b64decode(answer["raw"]),

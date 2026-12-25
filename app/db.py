@@ -168,6 +168,14 @@ MIGRATIONS = [
         FROM incoming_email JOIN outbound_email USING (thread_id)
         WHERE incoming_email.state = 'new';
     """,
+    # When mail was first and last checked, for a full check after a long break.
+    # The date only fills in rows saved before these columns existed.
+    """
+    ALTER TABLE mail_position
+        ADD COLUMN started_at TEXT NOT NULL DEFAULT '2026-12-24T00:00:00.000+00:00';
+    ALTER TABLE mail_position
+        ADD COLUMN checked_at TEXT NOT NULL DEFAULT '2026-12-24T00:00:00.000+00:00';
+    """,
 ]
 
 
