@@ -1,6 +1,7 @@
 """The SQLite database and its versioned changes."""
 
 import sqlite3
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -102,28 +103,83 @@ MIGRATIONS = [
         customer_words TEXT
     ) STRICT;
     """,
+    # Sending and receiving are limited by the real world, so these times are real, not agent time.
+    """
+    CREATE TABLE outbound_email (
+        id INTEGER PRIMARY KEY,
+        invoice_no TEXT NOT NULL REFERENCES invoice (invoice_no),
+        round INTEGER NOT NULL,
+        step INTEGER NOT NULL,
+        marker TEXT NOT NULL UNIQUE,
+        to_address TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        body TEXT NOT NULL,
+        tried_at TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('sending', 'sent', 'not_sent')),
+        problem TEXT,
+        message_id TEXT,
+        thread_id TEXT,
+        CHECK ((state = 'sent') = (thread_id IS NOT NULL))
+    ) STRICT;
+
+    CREATE UNIQUE INDEX one_email_per_step ON outbound_email (invoice_no, round, step)
+        WHERE state <> 'not_sent';
+
+    CREATE INDEX sent_thread ON outbound_email (thread_id);
+
+    CREATE TABLE incoming_email (
+        message_id TEXT PRIMARY KEY,
+        thread_id TEXT NOT NULL,
+        sender TEXT NOT NULL,
+        recipients TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        text TEXT NOT NULL,
+        received_at TEXT NOT NULL,
+        state TEXT NOT NULL DEFAULT 'new'
+    ) STRICT;
+
+    CREATE TABLE mail_position (
+        address TEXT PRIMARY KEY,
+        position TEXT NOT NULL
+    ) STRICT;
+
+    CREATE VIEW waiting_reply AS
+        SELECT DISTINCT outbound_email.invoice_no
+        FROM incoming_email JOIN outbound_email USING (thread_id)
+        WHERE incoming_email.state = 'new';
+    """,
 ]
 
 
 class Database:
     def __init__(self, path: Path) -> None:
         self.path = path
+        self._current = threading.local()
         path.parent.mkdir(parents=True, exist_ok=True)
         self._migrate()
 
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:
-        """Everything inside is saved together, or not at all."""
+        """Everything inside is saved together, or not at all.
+
+        A transaction opened inside another one joins it, so two parts can save as one.
+        """
+        if outer := getattr(self._current, "connection", None):
+            yield outer
+            return
         connection = sqlite3.connect(self.path, timeout=10, isolation_level=None)
         connection.row_factory = sqlite3.Row
         try:
             connection.execute("PRAGMA foreign_keys = ON")
             connection.execute("BEGIN IMMEDIATE")
+            self._current.connection = connection
             try:
                 yield connection
             except BaseException:
                 connection.execute("ROLLBACK")
                 raise
+            finally:
+                self._current.connection = None
             connection.execute("COMMIT")
         finally:
             connection.close()

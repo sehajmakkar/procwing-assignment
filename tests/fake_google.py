@@ -2,6 +2,7 @@
 
 import base64
 import json
+from email import message_from_bytes, policy
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -19,6 +20,7 @@ class FakeGoogle:
         self.valid_access_token = ""
         self.login_withdrawn = False
         self.fail_next: tuple[int, str] | None = None
+        self.lose_next_answer = False
 
     def http(self) -> "FakeGoogle":
         return self
@@ -31,6 +33,12 @@ class FakeGoogle:
             "labelIds": list(labels),
             "internalDate": "1798200000000",
             "raw": base64.urlsafe_b64encode(raw).decode(),
+            "payload": {
+                "headers": [
+                    {"name": name, "value": value}
+                    for name, value in message_from_bytes(raw, policy=policy.default).items()
+                ]
+            },
         }
         self.history.append((100 + len(self.history) + 1, id))
         return id
@@ -55,13 +63,31 @@ class FakeGoogle:
         if path == "messages/send":
             raw = base64.urlsafe_b64decode(json.loads(body)["raw"])
             message = self.messages[self.deliver(raw, thread_id="", labels=("SENT",))]
+            if self.lose_next_answer:
+                self.lose_next_answer = False
+                raise ConnectionResetError("the connection dropped after Google sent the email")
             return self._answer({"id": message["id"], "threadId": message["threadId"]})
         if path == "history":
             return self._changes(int(query["startHistoryId"]), int(query.get("pageToken", 0)))
+        if path == "messages":
+            return self._list(query)
         if path.startswith("messages/"):
             found = self.messages.get(path.removeprefix("messages/"))
             return self._answer(found) if found else self._error(404, "notFound")
         raise AssertionError(f"unexpected request: {method} {uri}")
+
+    def _list(self, query: dict[str, str]) -> tuple[httplib2.Response, bytes]:
+        after = int(query["q"].removeprefix("after:")) * 1000
+        offset = int(query.get("pageToken", 0))
+        found = [
+            {"id": message["id"], "threadId": message["threadId"]}
+            for message in reversed(self.messages.values())
+            if query["labelIds"] in message["labelIds"] and int(message["internalDate"]) >= after
+        ]
+        answer: dict[str, Any] = {"messages": found[offset : offset + PAGE_SIZE]}
+        if offset + PAGE_SIZE < len(found):
+            answer["nextPageToken"] = str(offset + PAGE_SIZE)
+        return self._answer(answer)
 
     def _renew(self) -> tuple[httplib2.Response, bytes]:
         if self.login_withdrawn:

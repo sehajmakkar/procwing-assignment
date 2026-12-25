@@ -1,7 +1,11 @@
 """The first group runs against both mailboxes, so the agent can rely on either."""
 
+import contextlib
+import socket
+import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 
 import pytest
 
@@ -17,7 +21,7 @@ from app.mailbox.base import (
     PositionExpired,
     RecipientNotAllowed,
 )
-from app.mailbox.gmail import GmailMailbox
+from app.mailbox.gmail import GmailMailbox, SendOnceHttp
 from app.mailbox.local import LocalMailbox
 from tests.fake_google import FakeGoogle
 
@@ -206,3 +210,46 @@ def test_no_connection_is_temporary(login: GoogleLogin) -> None:
     with pytest.raises(MailboxUnavailable):
         mailbox.current_position()
     assert login.status().connected
+
+
+def test_a_sent_email_can_be_found_again_by_its_marker(setup: Setup) -> None:
+    before = datetime(2026, 1, 1, tzinfo=UTC)
+    first = setup.mailbox.send(REMINDER)
+    for n in range(3):  # enough to need a second page
+        setup.mailbox.send(replace(REMINDER, marker=f"INV-101/2/{n}"))
+
+    assert setup.mailbox.find_sent(REMINDER.marker, before) == first
+    assert setup.mailbox.find_sent("INV-999/1/1", before) is None
+
+
+def test_an_email_whose_answer_was_lost_can_be_found(
+    gmail: GmailMailbox, google: FakeGoogle
+) -> None:
+    google.lose_next_answer = True
+    with pytest.raises(MailboxUnavailable):
+        gmail.send(REMINDER)
+
+    assert gmail.find_sent(REMINDER.marker, datetime(2026, 1, 1, tzinfo=UTC)) is not None
+
+
+@pytest.mark.parametrize(("method", "times_received"), [("GET", 2), ("POST", 1)])
+def test_the_network_library_never_sends_an_email_again_by_itself(
+    method: str, times_received: int
+) -> None:
+    """A real connection that closes without an answer, after the request has arrived."""
+    received = []
+    with socket.create_server(("127.0.0.1", 0)) as server:
+
+        def answer_nobody() -> None:
+            with contextlib.suppress(OSError):
+                while True:
+                    connection, _ = server.accept()
+                    received.append(connection.recv(65536))
+                    connection.close()
+
+        threading.Thread(target=answer_nobody, daemon=True).start()
+        address = f"http://127.0.0.1:{server.getsockname()[1]}/send"
+        with pytest.raises(OSError):
+            SendOnceHttp(timeout=5).request(address, method)
+
+    assert len(received) == times_received

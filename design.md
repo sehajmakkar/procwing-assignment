@@ -175,6 +175,10 @@ flowchart TD
     Send --> Mark[Mark as sent]
 ```
 
+The marker is a hidden label. After a crash or a lost answer, the agent waits a minute and looks for it in the Sent folder, then either marks the email as sent or writes it again.
+
+Testing also showed that Google's HTTP library repeats a request by itself when the connection drops, which could send an email twice. The agent turns that off for sending.
+
 A late reminder costs little. A final notice to someone who paid yesterday costs trust. Email cannot guarantee "exactly once", so the aim is to make duplicates very unlikely.
 
 ## Where the brief left room

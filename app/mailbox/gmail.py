@@ -13,6 +13,7 @@ from googleapiclient.errors import HttpError
 
 from app.google_auth import TIMEOUT_SECONDS, GoogleLogin
 from app.mailbox.base import (
+    EmailRefused,
     IncomingEmail,
     MailboxDisconnected,
     MailboxError,
@@ -23,10 +24,44 @@ from app.mailbox.base import (
     RecipientNotAllowed,
     SentEmail,
 )
-from app.mailbox.message import build, parse, without_tag
+from app.mailbox.message import MARKER_HEADER, build, parse, without_tag
 
 NOT_INCOMING = {"SENT", "DRAFT", "TRASH"}
 RATE_LIMIT_REASONS = {"rateLimitExceeded", "userRateLimitExceeded"}
+
+
+class _OneConnection:
+    """Refuses to connect again. See SendOnceHttp."""
+
+    _connected = False
+
+    def connect(self) -> None:
+        if self._connected:
+            raise ConnectionError("The connection was lost before an answer came")
+        self._connected = True
+        super().connect()  # type: ignore[misc]
+
+
+class _OneHttpConnection(_OneConnection, httplib2.HTTPConnectionWithTimeout):  # type: ignore[misc]
+    pass
+
+
+class _OneHttpsConnection(_OneConnection, httplib2.HTTPSConnectionWithTimeout):  # type: ignore[misc]
+    pass
+
+
+class SendOnceHttp(httplib2.Http):  # type: ignore[misc]
+    """httplib2 repeats a request when the connection drops before the answer.
+
+    That is harmless when reading. When sending, the customer could get the email twice, so here
+    a request that changes something is tried once, and the outbox finds out what happened.
+    """
+
+    def request(self, uri: str, method: str = "GET", *args: Any, **kwargs: Any) -> Any:
+        if method != "GET":
+            secure = uri.startswith("https:")
+            kwargs["connection_type"] = _OneHttpsConnection if secure else _OneHttpConnection
+        return super().request(uri, method, *args, **kwargs)
 
 
 class GmailMailbox:
@@ -34,7 +69,7 @@ class GmailMailbox:
         self,
         login: GoogleLogin,
         customer_inbox: str,
-        http_factory: Callable[[], Any] = lambda: httplib2.Http(timeout=TIMEOUT_SECONDS),
+        http_factory: Callable[[], Any] = lambda: SendOnceHttp(timeout=TIMEOUT_SECONDS),
     ) -> None:
         self._login = login
         self._customer_inbox = without_tag(customer_inbox)
@@ -53,6 +88,18 @@ class GmailMailbox:
         raw = base64.urlsafe_b64encode(build(email, self.address()).as_bytes()).decode()
         sent = self._call(lambda gmail: gmail.messages().send(userId="me", body={"raw": raw}))
         return SentEmail(id=sent["id"], thread_id=sent["threadId"])
+
+    def find_sent(self, marker: str, since: datetime) -> SentEmail | None:
+        after = int(since.timestamp()) - 60  # in case the two clocks differ
+        page: str | None = None
+        while True:
+            answer = self._sent_since(after, page)
+            for item in answer.get("messages", []):
+                if self._marker(item["id"]) == marker:
+                    return SentEmail(id=item["id"], thread_id=item["threadId"])
+            page = answer.get("nextPageToken")
+            if not page:
+                return None
 
     def current_position(self) -> str:
         return str(self._call(lambda gmail: gmail.getProfile(userId="me"))["historyId"])
@@ -76,6 +123,27 @@ class GmailMailbox:
     def raw_message(self, id: str) -> bytes:
         answer = self._call(lambda gmail: gmail.messages().get(userId="me", id=id, format="raw"))
         return base64.urlsafe_b64decode(answer["raw"])
+
+    def _sent_since(self, after: int, page: str | None) -> dict[str, Any]:
+        return self._call(
+            lambda gmail: gmail.messages().list(
+                userId="me", labelIds=["SENT"], q=f"after:{after}", pageToken=page
+            )
+        )
+
+    def _marker(self, id: str) -> str | None:
+        try:
+            answer = self._call(
+                lambda gmail: gmail.messages().get(
+                    userId="me", id=id, format="metadata", metadataHeaders=[MARKER_HEADER]
+                )
+            )
+        except _NotFound:  # deleted between the two requests
+            return None
+        for header in answer.get("payload", {}).get("headers", []):
+            if header["name"].lower() == MARKER_HEADER.lower():
+                return str(header["value"])
+        return None
 
     def _history(self, position: str, page: str | None) -> dict[str, Any]:
         try:
@@ -125,7 +193,8 @@ class GmailMailbox:
                 raise _NotFound(error.reason) from error
             if status == 429 or status >= 500 or _reasons(error) & RATE_LIMIT_REASONS:
                 raise MailboxUnavailable(f"Gmail answered {status}: {error.reason}") from error
-            raise MailboxError(f"Gmail answered {status}: {error.reason}") from error
+            problem = EmailRefused if status in {400, 413} else MailboxError
+            raise problem(f"Gmail answered {status}: {error.reason}") from error
         except (TransportError, httplib2.HttpLib2Error, OSError) as error:
             raise MailboxUnavailable("Gmail could not be reached") from error
 

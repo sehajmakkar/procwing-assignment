@@ -1,11 +1,12 @@
 """A stand-in mailbox kept in the database. It sends nothing to anyone."""
 
 from datetime import UTC, datetime
+from email import message_from_bytes, policy
 
 from app.clock import real_now
 from app.db import Database
 from app.mailbox.base import NewMail, OutgoingEmail, SentEmail
-from app.mailbox.message import build, parse
+from app.mailbox.message import MARKER_HEADER, build, parse
 
 ADDRESS = "agent@local.test"
 
@@ -21,6 +22,14 @@ class LocalMailbox:
         raw = build(email, sender=ADDRESS).as_bytes()
         id = self._save(raw, "sent", thread_id=None)
         return SentEmail(id=id, thread_id=f"thread-{id}")
+
+    def find_sent(self, marker: str, since: datetime) -> SentEmail | None:
+        with self._database.transaction() as db:
+            rows = db.execute("SELECT * FROM local_message WHERE direction = 'sent'").fetchall()
+        for row in rows:
+            if message_from_bytes(row["raw"], policy=policy.default)[MARKER_HEADER] == marker:
+                return SentEmail(id=str(row["id"]), thread_id=row["thread_id"])
+        return None
 
     def receive(self, raw: bytes, thread_id: str | None = None) -> str:
         """Plays the part of a customer writing to us. Without a thread, it starts a new one."""

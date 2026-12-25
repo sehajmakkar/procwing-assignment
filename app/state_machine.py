@@ -70,6 +70,7 @@ class HandoffReason(StrEnum):
     ASKED_TO_STOP = "asked_to_stop"
     NEW_CONTACT = "new_contact"
     UNREADABLE = "unreadable"
+    EMAIL_FAILED = "email_failed"
 
 
 class ReplyKind(StrEnum):
@@ -238,6 +239,22 @@ class Invoices:
                 reason=f"Step {step} of {len(self._playbook.steps)} was due",
             )
 
+    def email_failed(self, invoice_no: str, problem: str) -> None:
+        """Hands over an invoice whose email was refused, because trying again would not help."""
+        with self._database.transaction() as db:
+            invoice = self._load(db, invoice_no)
+            reason = f"The email could not be sent: {problem}"
+            if invoice.status is Status.CHASING:
+                self._hand_over(db, invoice, HandoffReason.EMAIL_FAILED, None)
+                self._move(db, invoice, Status.NEEDS_REVIEW, "agent", reason)
+            else:
+                self._log(db, invoice_no, "agent", "Email failed", reason)
+
+    def note(self, invoice_no: str, action: str, reason: str) -> None:
+        """Records something the agent did that does not change the invoice."""
+        with self._database.transaction() as db:
+            self._log(db, invoice_no, "agent", action, reason)
+
     def apply_reply(self, invoice_no: str, reply: Reply) -> Status:
         with self._database.transaction() as db:
             invoice = self._load(db, invoice_no)
@@ -270,6 +287,7 @@ class Invoices:
             finished = db.execute(
                 "SELECT invoice_no FROM invoice"
                 " WHERE status = ? AND next_step IS NULL AND next_action_at <= ?"
+                " AND invoice_no NOT IN (SELECT invoice_no FROM waiting_reply)"
                 " ORDER BY invoice_no",
                 (Status.CHASING, to_text(now)),
             ).fetchall()

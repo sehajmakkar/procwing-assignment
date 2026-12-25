@@ -146,12 +146,12 @@ erDiagram
         datetime next_action_at
     }
     OUTBOUND_EMAIL {
-        int id PK
-        string gmail_message_id
-        string gmail_thread_id
         int round
         int step
+        string marker
         string state
+        string message_id
+        string thread_id
     }
     REPLY {
         string gmail_message_id PK
@@ -189,7 +189,7 @@ erDiagram
 ```
 
 - Amounts are whole rupees, as in the CSV.
-- An invoice can have only one email per round and step. The database enforces this.
+- An invoice can have only one email per round and step, apart from ones that were never sent. The database enforces this.
 - An invoice can have only one open handoff, and only one payment claim waiting to be checked.
 - An invoice being chased always has a next action date. The database refuses one without it.
 - Two small tables are not shown: the encrypted Gmail login, with the point last read up to, and the clock's position.
@@ -204,6 +204,8 @@ app/
   loop.py            the order of work
   invoices_file.py   reads and checks invoices.csv
   playbook.py        reads and checks playbook.json
+  inbox.py           fetches and saves new mail
+  outbox.py          sends each email once, and recovers after a crash
   emails.py          writes the email for a playbook step
   formats.py         rupees and dates
   state_machine.py   every status change
@@ -227,7 +229,8 @@ invoices.csv, playbook.json, sample_replies.md
 |---|---|
 | `invoices.csv` or `playbook.json` has a mistake | Nothing is loaded, and every problem is listed with its row |
 | A change cannot be written to the activity log | The change is undone too |
-| The program stops halfway through a send | On restart it looks for that email in the Sent folder before trying again |
+| The program stops, or the answer is lost, halfway through a send | After a minute it looks for that email in the Sent folder. It writes it again only if it is not there |
+| Gmail refuses one email | That invoice goes to a person, and the others continue |
 | The same reply is fetched twice | Its Gmail ID is already saved, so it is ignored |
 | Gemini is down or over its limit | The reply is kept and retried, and no email goes out for that invoice meanwhile |
 | Gemini keeps failing on a reply | It goes to a person |

@@ -57,7 +57,11 @@ class PositionExpired(MailboxError):
     """The saved position is too old, so the mailbox has to be checked in full."""
 
 
-class RecipientNotAllowed(MailboxError):
+class EmailRefused(MailboxError):
+    """This one email will never be accepted. Other emails may be fine."""
+
+
+class RecipientNotAllowed(EmailRefused):
     """The address is not one of our test inboxes."""
 
 
@@ -66,6 +70,9 @@ class Mailbox(Protocol):
         """The agent's own email address."""
 
     def send(self, email: OutgoingEmail) -> SentEmail: ...
+
+    def find_sent(self, marker: str, since: datetime) -> SentEmail | None:
+        """Looks for an email we may have sent, when a crash or lost answer left us unsure."""
 
     def current_position(self) -> str:
         """The position to start from, so older mail is not read as new."""
