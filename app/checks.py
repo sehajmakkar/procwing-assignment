@@ -103,6 +103,7 @@ def _plain(text: str) -> str:
 
 def _combine(fields: Fields, question: Question) -> dict[str, Reply]:
     left = {invoice.invoice_no: invoice.left_inr for invoice in question.invoices}
+    promised = {invoice.invoice_no: invoice.promised for invoice in question.invoices}
     said: dict[str, set[ReplyKind]] = {}
     notes: dict[str, list[str]] = {}
     paid: dict[str, int | None] = {}
@@ -143,6 +144,8 @@ def _combine(fields: Fields, question: Question) -> dict[str, Reply]:
                         say(no, ReplyKind.UNREADABLE, f"{note}, but not how to divide it")
                     continue
                 for no, amount in chosen.items():
+                    if no != question.invoice_no and part.due_on in promised[no]:
+                        continue  # "with the other one" says nothing new about the other one
                     say(no, ReplyKind.PROMISE)
                     item = Instalment(part.due_on, amount)
                     if item not in promises.setdefault(no, []):

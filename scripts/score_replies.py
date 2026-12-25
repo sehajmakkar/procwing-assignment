@@ -218,13 +218,17 @@ def _describe(items: Outcome) -> str:
 
 def report() -> str:
     samples, new = load_cases()
+    everything = {saved_key(c.question.invoice_no, c.question.text) for c in [*samples, *new]}
     models = {path.stem: _load(path)["answers"] for path in sorted(ANSWERS.glob("*.json"))}
+    models = {name: saved for name, saved in models.items() if everything <= set(saved)}
     lines = [
         "# How well replies are understood",
         "",
         "Written by `uv run python -m scripts.score_replies report` from saved Gemini answers.",
         "It scores what the agent would do after our checks, against results written down before",
-        "any prompt was tried. New replies were not used to improve the prompt.",
+        "any prompt was tried. The new replies were not used to improve the prompt. Two of them",
+        "were typed on real Gmail. The rest were written for this test, so real customers will be",
+        "harder.",
         "",
         "| Model | Replies | Right kind | Everything right | Promise dates and amounts "
         "| Payment, dispute or stop missed | Needed another try |",

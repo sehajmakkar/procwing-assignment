@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, the loop that sends the playbook, and matching each reply to its invoice. Replies are not understood yet, so a matched reply waits and holds back further emails. Everything else below is planned.
+> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, the loop that sends the playbook, matching each reply to its invoice, and understanding replies with Gemini. Everything else below, mainly the workspace page, is planned.
 
 The follow-up agent chases overdue invoices by email, reads the replies, acts on them, and hands the cases that need a person to a web workspace. For the reasons behind these choices, see [design.md](design.md).
 
@@ -48,7 +48,8 @@ The agent and the person both change invoices through the same state machine, so
 | **Gmail connection** | Signs in with Google, keeps the login encrypted, notices when it stops working | Show the login to the browser |
 | **Mailbox** | Sends and fetches email. Two versions: Gmail API and local | Know what an invoice is |
 | **Matcher** | Links a reply to a customer and invoices | Guess when the signals are missing |
-| **Reply reader** | Asks Gemini what the reply says and checks the answer | Change an invoice |
+| **Reply reader** | Asks Gemini what the reply says. Two versions: Gemini, and answers saved earlier | Decide anything |
+| **Field checks** | Refuse any date, amount, reference or invoice the reply does not back up, and turn the rest into one decision per invoice | Trust the model |
 | **State machine** | Decides the new status, records why | Call email or the model |
 | **Clock** | Gives the current time, at normal or fast speed | – |
 | **API** | Gives the page its data and passes on the person's actions | Contain its own rules |
@@ -117,14 +118,16 @@ sequenceDiagram
     M-->>L: Raw email
     L->>D: Save it, before anything else
     L->>L: Match to customer and invoices, thread first
-    L->>G: New text, reply date, customer's invoices
-    G-->>L: Intent, dates, amounts, invoices
+    L->>G: New text, the day it was written, the customer's invoices and promises
+    Note over L,G: If the first model is busy, a backup model is asked
+    G-->>L: Kind, dates, amounts, invoices, reference
     L->>L: Check every field
     alt The answer is valid
         L->>S: Apply to each invoice
         S->>D: Status, handoff and activity, saved together
     else Gemini fails or the answer is invalid
-        L->>D: Mark for retry and block the next email
+        L->>D: Mark for retry and hold back that customer's emails
+        Note over L,D: After 3 bad answers, or about 20 minutes without one,<br/>a person reads the reply instead
     end
 ```
 
@@ -134,8 +137,7 @@ sequenceDiagram
 erDiagram
     CUSTOMER ||--o{ INVOICE : has
     INVOICE ||--o{ OUTBOUND_EMAIL : "is chased by"
-    REPLY ||--o{ REPLY_INVOICE : "is about"
-    INVOICE ||--o{ REPLY_INVOICE : "is discussed in"
+    INVOICE ||--o{ REPLY : "is answered by"
     INVOICE ||--o{ PROMISE : "has instalments"
     INVOICE ||--o{ PAYMENT : "has claims"
     INVOICE ||--o{ HANDOFF : "needs a person"
@@ -164,6 +166,9 @@ erDiagram
         string new_text
         string matched_by
         string match_reason
+        datetime said_at
+        string answer
+        string read_by
         string state
     }
     PROMISE {
@@ -198,6 +203,8 @@ erDiagram
 - An invoice can have only one email per round and step, apart from ones that were never sent. The database enforces this.
 - An invoice can have only one open handoff, and only one payment claim waiting to be checked.
 - An invoice being chased always has a next action date. The database refuses one without it.
+- A reply belongs to the invoice our email was about. What it says about other invoices is recorded in their activity.
+- The model's exact answer and the model's name are kept with each reply, so any decision can be traced.
 - Two small tables are not shown: the encrypted Gmail login, with the point last read up to, and the clock's position.
 
 ## Planned layout
@@ -219,13 +226,16 @@ app/
   clock.py           normal and fast time
   matcher.py         reply to customer and invoice
   replies.py         where each reply goes: an invoice, a person, or nowhere
-  reader.py          Gemini prompt, schema and checks
+  reader.py          the Gemini prompt and answer format, and saved answers
+  checks.py          checks every field, and makes one decision per invoice
+  understanding.py   reads waiting replies in order, with retries and pacing
   db.py              tables and queries
   google_auth.py     login, encrypted tokens, reconnecting
   mailbox/           base.py, message.py, gmail.py, local.py
   api.py             JSON routes for the workspace
 web/                 React workspace: TypeScript, Vite, Tailwind
-scripts/             private-file check, encryption key, Gmail trial, demo of the rules, reset, live checks, sample customers, send sample replies, score the model
+scripts/             private-file check, encryption key, Gmail trial, demo of the rules, reset, live checks, sample customers, scoring the model
+evals/               expected results, saved Gemini answers and the accuracy report
 tests/               base, flow and live tests
 .github/workflows/   checks run on every push
 invoices.csv, playbook.json, sample_replies.md
@@ -240,8 +250,10 @@ invoices.csv, playbook.json, sample_replies.md
 | The program stops, or the answer is lost, halfway through a send | After a minute it looks for that email in the Sent folder. It writes it again only if it is not there |
 | Gmail refuses one email | That invoice goes to a person, and the others continue |
 | The same reply is fetched twice | Its Gmail ID is already saved, so it is ignored |
-| Gemini is down or over its limit | The reply is kept and retried, and no email goes out for that invoice meanwhile |
-| Gemini keeps failing on a reply | It goes to a person |
+| Gemini is busy or over its limit | The backup model is asked. If that fails too, the reply is tried again for about 20 minutes, and that customer gets no email meanwhile |
+| Gemini's answer does not match the reply | It is asked again, up to 3 times, and then a person reads the reply |
+| The Gemini key is wrong | The page says so. Replies wait, and none is given up |
+| A reply names another customer's invoice, or has no text | It goes to a person without asking Gemini |
 | A reply matches no invoice | It goes to a person, who picks the invoice or dismisses it |
 | One of our emails bounces | The invoice goes to a person, because the customer never saw it |
 | Unrelated mail arrives | It is ignored, and only its ID is kept |

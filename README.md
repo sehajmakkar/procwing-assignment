@@ -2,7 +2,7 @@
 
 An agent that chases overdue invoices by email, reads what customers reply, acts on each reply, and hands the cases that need a person to a simple workspace.
 
-> **In progress.** Built so far: settings, a status page, automated checks, Google sign-in, sending and reading email, the rules that decide what happens to each invoice, running the playbook, and matching each reply to its invoice. Understanding replies and the workspace come next.
+> **In progress.** Built so far: settings, a status page, automated checks, Google sign-in, sending and reading email, the rules that decide what happens to each invoice, running the playbook, matching each reply to its invoice, and understanding replies. The workspace comes next.
 
 ## Run it
 
@@ -20,7 +20,7 @@ Start the agent:
 uv run python -m app
 ```
 
-Open <http://127.0.0.1:8000>. No credentials are needed: by default the agent uses a local mailbox, which sends nothing to anyone, and saved answers.
+Open <http://127.0.0.1:8000>. No credentials are needed: by default the agent uses a local mailbox, which sends nothing to anyone, and saved answers. Its calendar then starts on 21 December 2026, because the sample replies were written around that date.
 
 ### Change the speed
 
@@ -76,6 +76,27 @@ uv run python -m scripts.live_cycle
 The first emails may land in Spam. In the customer inbox, mark one as "Not spam", or add a filter for the agent's address that never sends its mail to Spam.
 
 The agent asks only to send and read email, and it refuses to email any address except `CUSTOMER_INBOX`.
+
+## Use Gemini
+
+Without a key, the agent can read only the 41 sample replies, using answers Gemini gave earlier. To read any reply:
+
+1. Create a key in [Google AI Studio](https://aistudio.google.com/apikey).
+2. In `.env`, set `READER=gemini` and `GEMINI_API_KEY`.
+
+The agent sends Gemini the reply text, invoice numbers and amounts, but no names or addresses. On the free tier, Google may use that text to improve its products.
+
+The accuracy is in [evals/report.md](evals/report.md). To measure it again with another model:
+
+```bash
+uv run python -m scripts.score_replies ask gemini-3.6-flash
+```
+
+```bash
+uv run python -m scripts.score_replies report
+```
+
+## Other settings
 
 To change other settings, copy `.env.example` to `.env`. If something is missing, the agent stops and names it.
 

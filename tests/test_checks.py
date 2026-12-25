@@ -215,6 +215,19 @@ def test_the_invoice_we_asked_about_is_never_forgotten() -> None:
     assert (result["INV-101"].kind, result["INV-102"].kind) == (ReplyKind.OTHER, ReplyKind.PAID)
 
 
+def test_paying_with_the_other_invoice_does_not_change_the_other_plan() -> None:
+    plan = (date(2026, 12, 25), date(2027, 1, 15))
+    known = (KnownInvoice("INV-106", 78_730), KnownInvoice("INV-107", 38_470, plan))
+    question = Question("Along with the other one", "INV-106", known, TUESDAY)
+    promises = [part("along with the other one", "2027-01-15")]
+    said = says("promise", "INV-106", "INV-107", promises=promises)
+    answer = json.dumps({"summary": "", "statements": [said]})
+
+    result = decide(Answer(answer, "test", TUESDAY), question)
+    assert set(result) == {"INV-106"}
+    assert result["INV-106"].promises == (Instalment(date(2027, 1, 15), None),)
+
+
 @pytest.mark.parametrize(
     "answer",
     ["", "not json", "{}", '{"summary": "x", "statements": []}', '{"summary":"x","status":"paid"}'],

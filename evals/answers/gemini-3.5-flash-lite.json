@@ -1051,6 +1051,214 @@
      }
     ]
    }
+  },
+  "INV-119: We have paid INV-101 in full. For INV-119 please wait, we are checking.": {
+   "tries": 2,
+   "answer": {
+    "summary": "The customer states that another invoice is paid and asks to wait regarding INV-119 while they check.",
+    "statements": [
+     {
+      "kind": "other",
+      "invoices": [
+       "INV-119"
+      ],
+      "promises": [],
+      "paid_inr": null,
+      "reference": null
+     }
+    ]
+   }
+  },
+  "INV-139: We are not paying this. You charged us twice for the same delivery.": {
+   "tries": 1,
+   "answer": {
+    "summary": "The customer refuses to pay the invoice because they claim they were charged twice for the same delivery.",
+    "statements": [
+     {
+      "kind": "dispute",
+      "invoices": [
+       "INV-139"
+      ],
+      "promises": [],
+      "paid_inr": null,
+      "reference": null
+     }
+    ]
+   }
+  },
+  "INV-136: Kindly remove me from this mailing list, I left the company last year.": {
+   "tries": 1,
+   "answer": {
+    "summary": "The customer asked to be removed from the mailing list because they left the company last year.",
+    "statements": [
+     {
+      "kind": "stop",
+      "invoices": [
+       "INV-136"
+      ],
+      "promises": [],
+      "paid_inr": null,
+      "reference": null
+     }
+    ]
+   }
+  },
+  "INV-138: I no longer look after payments. Please write to Rina Das at rina@easternjute.example.com.": {
+   "tries": 1,
+   "answer": {
+    "summary": "The customer stated that they no longer handle payments and provided a new contact email address.",
+    "statements": [
+     {
+      "kind": "new_contact",
+      "invoices": [
+       "INV-138"
+      ],
+      "promises": [],
+      "paid_inr": null,
+      "reference": null
+     }
+    ]
+   }
+  },
+  "INV-127: Payment is under process, will be released soon.": {
+   "tries": 1,
+   "answer": {
+    "summary": "The customer states that the payment is under process and will be released soon.",
+    "statements": [
+     {
+      "kind": "other",
+      "invoices": [
+       "INV-127"
+      ],
+      "promises": [],
+      "paid_inr": null,
+      "reference": null
+     }
+    ]
+   }
+  },
+  "INV-129: Which bank account should we send this to?": {
+   "tries": 1,
+   "answer": {
+    "summary": "The customer asked which bank account they should send the payment to.",
+    "statements": [
+     {
+      "kind": "other",
+      "invoices": [
+       "INV-129"
+      ],
+      "promises": [],
+      "paid_inr": null,
+      "reference": null
+     }
+    ]
+   }
+  },
+  "INV-117: Office is closed for Christmas till 28th. Will pay on 29th.": {
+   "tries": 1,
+   "answer": {
+    "summary": "The customer states the office is closed for Christmas until the 28th and promises to pay on the 29th.",
+    "statements": [
+     {
+      "kind": "other",
+      "invoices": [
+       "INV-117"
+      ],
+      "promises": [],
+      "paid_inr": null,
+      "reference": null
+     },
+     {
+      "kind": "promise",
+      "invoices": [
+       "INV-117"
+      ],
+      "promises": [
+       {
+        "when": "29th",
+        "due_on": "2026-12-29",
+        "amount_inr": null
+       }
+      ],
+      "paid_inr": null,
+      "reference": null
+     }
+    ]
+   }
+  },
+  "INV-135: We sent Rs 3,00,000 this morning, rest next Friday.": {
+   "tries": 1,
+   "answer": {
+    "summary": "The customer states they paid 3,00,000 INR this morning and will pay the rest next Friday.",
+    "statements": [
+     {
+      "kind": "paid",
+      "invoices": [
+       "INV-135"
+      ],
+      "promises": [],
+      "paid_inr": 300000,
+      "reference": null
+     },
+     {
+      "kind": "promise",
+      "invoices": [
+       "INV-135"
+      ],
+      "promises": [
+       {
+        "when": "next Friday",
+        "due_on": "2027-01-01",
+        "amount_inr": null
+       }
+      ],
+      "paid_inr": null,
+      "reference": null
+     }
+    ]
+   }
+  },
+  "INV-117: Sir we will clear all your pending bills on 30 Dec.": {
+   "tries": 1,
+   "answer": {
+    "summary": "The customer states they will clear all pending bills by 30 December.",
+    "statements": [
+     {
+      "kind": "promise",
+      "invoices": [
+       "INV-116",
+       "INV-117",
+       "INV-118"
+      ],
+      "promises": [
+       {
+        "when": "30 Dec",
+        "due_on": "2026-12-30",
+        "amount_inr": null
+       }
+      ],
+      "paid_inr": null,
+      "reference": null
+     }
+    ]
+   }
+  },
+  "INV-120: Thank you for writing to us. Our office is closed from 24 December to 1 January. We will respond on our return.": {
+   "tries": 1,
+   "answer": {
+    "summary": "The customer stated their office is closed until January 1st and they will respond upon return.",
+    "statements": [
+     {
+      "kind": "other",
+      "invoices": [
+       "INV-120"
+      ],
+      "promises": [],
+      "paid_inr": null,
+      "reference": null
+     }
+    ]
+   }
   }
  }
 }

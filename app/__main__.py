@@ -13,7 +13,8 @@ from app.playbook import PlaybookError
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")
-    logging.getLogger("googleapiclient").setLevel(logging.WARNING)
+    for noisy in ("googleapiclient", "google_genai", "httpx", "httpx2"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     try:
         settings = load_settings()
         app = create_app(settings)
