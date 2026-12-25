@@ -57,7 +57,13 @@ uv run python -m scripts.demo_rules
 
 5. Start the agent, open the page and choose **Connect Gmail**. Nothing is sent yet.
 6. If you tried the local mailbox first, stop the agent and run `uv run python -m scripts.reset`. It keeps the Gmail login.
-7. Set `SENDING=on` and start the agent again. It now emails every invoice in `INVOICES_FILE`, so use a shorter file for a small trial.
+7. Set `SENDING=on` and start the agent again. It now emails every invoice in `INVOICES_FILE`.
+
+For a small trial first, this sends one full cycle for two customers, 6 emails in about 4 minutes, without touching the agent's own records:
+
+```bash
+uv run python -m scripts.live_cycle
+```
 
 The first emails may land in Spam. In the customer inbox, mark one as "Not spam", or add a filter for the agent's address that never sends its mail to Spam.
 

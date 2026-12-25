@@ -49,6 +49,27 @@ def test_program_stops_with_a_clear_message_when_a_secret_is_missing() -> None:
     assert "Traceback" not in result.stderr
 
 
+def test_program_stops_with_a_clear_message_when_the_invoices_are_wrong(tmp_path: Path) -> None:
+    result = subprocess.run(
+        [sys.executable, "-m", "app"],
+        cwd=ROOT,
+        env={
+            "MAILBOX": "local",
+            "READER": "saved",
+            "DATABASE_PATH": str(tmp_path / "test.db"),
+            "INVOICES_FILE": str(tmp_path / "missing.csv"),
+        },
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+
+    assert result.returncode == 1
+    assert "missing.csv" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
 def test_the_sign_in_code_is_not_logged(tmp_path: Path) -> None:
     with socket.socket() as free:
         free.bind(("127.0.0.1", 0))

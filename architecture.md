@@ -221,7 +221,7 @@ app/
   mailbox/           base.py, message.py, gmail.py, local.py
   api.py             JSON routes for the workspace
 web/                 React workspace: TypeScript, Vite, Tailwind
-scripts/             private-file check, encryption key, Gmail trial, demo of the rules, reset, send sample replies, score the model
+scripts/             private-file check, encryption key, Gmail trial, demo of the rules, reset, fast live cycle, send sample replies, score the model
 tests/               base, flow and live tests
 .github/workflows/   checks run on every push
 invoices.csv, playbook.json, sample_replies.md
