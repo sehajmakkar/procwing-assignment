@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from app.config import ROOT, ConfigError, MailboxKind, ReaderKind, load_settings
+from scripts.create_key import add_key
 
 
 def write_env(folder: Path, text: str) -> Path:
@@ -56,3 +57,23 @@ def test_errors_and_printed_settings_hide_secrets(tmp_path: Path) -> None:
 
     good = write_env(tmp_path, f"GEMINI_API_KEY={secret}\n")
     assert secret not in repr(load_settings(good))
+
+
+def test_an_unusable_encryption_key_is_explained_without_showing_it(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="create_key") as error:
+        load_settings(write_env(tmp_path, "TOKEN_ENCRYPTION_KEY=too-short\n"))
+
+    assert "too-short" not in str(error.value)
+
+
+def test_create_key_fills_an_empty_setting_once(tmp_path: Path) -> None:
+    env = write_env(tmp_path, "PORT=9000\nTOKEN_ENCRYPTION_KEY=\nCUSTOMER_INBOX=a@b.c\n")
+
+    assert add_key(env) is True
+    first = env.read_text()
+    assert add_key(env) is False
+
+    assert env.read_text() == first
+    settings = load_settings(env)
+    assert settings.token_encryption_key is not None
+    assert (settings.port, settings.customer_inbox) == (9000, "a@b.c")

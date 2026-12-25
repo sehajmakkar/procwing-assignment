@@ -4,7 +4,11 @@ version = "0.1.0"
 description = "Chases overdue invoices by email, reads the replies, and hands decisions to a person."
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "cryptography>=51.0.1",
     "fastapi>=0.168.4",
+    "google-api-python-client>=2.204.1",
+    "google-auth>=2.63.7",
+    "google-auth-oauthlib>=1.6.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
     "uvicorn>=0.58.0",
@@ -28,6 +32,11 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "S", "DTZ", "RUF"]
 strict = true
 plugins = ["pydantic.mypy"]
 files = ["app", "scripts", "tests"]
+
+[[tool.mypy.overrides]]
+# These Google packages do not come with types.
+module = ["googleapiclient.*", "google_auth_oauthlib.*", "google_auth_httplib2.*", "httplib2.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

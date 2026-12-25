@@ -3,8 +3,17 @@ import { render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 
 import App from './App'
+import type { GmailConnection } from './lib/api'
 
-function renderApp(answer: () => Promise<Response>) {
+const HEALTH = { status: 'ok', mailbox: 'gmail', reader: 'saved' }
+const NOT_CONNECTED: GmailConnection = {
+  in_use: true,
+  connected: false,
+  email: null,
+  problem: null,
+}
+
+function renderApp(answer: (path: string) => Promise<Response>) {
   vi.stubGlobal('fetch', vi.fn(answer))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
@@ -14,12 +23,16 @@ function renderApp(answer: () => Promise<Response>) {
   )
 }
 
+function renderWithGmail(gmail: GmailConnection) {
+  renderApp(async (path) => Response.json(path === '/api/gmail' ? gmail : HEALTH))
+}
+
 test('shows what the agent is using', async () => {
-  renderApp(async () => Response.json({ status: 'ok', mailbox: 'gmail', reader: 'saved' }))
+  renderWithGmail({ ...NOT_CONNECTED, in_use: false })
 
   expect(await screen.findByText('Running')).toBeInTheDocument()
-  expect(screen.getByText('Gmail')).toBeInTheDocument()
   expect(screen.getByText('Saved answers')).toBeInTheDocument()
+  expect(screen.queryByRole('link')).not.toBeInTheDocument()
 })
 
 test('says so when the agent cannot be reached', async () => {
@@ -34,4 +47,30 @@ test('treats an error answer as a failure', async () => {
   renderApp(async () => new Response('broken', { status: 500 }))
 
   expect(await screen.findByRole('alert')).toBeInTheDocument()
+})
+
+test('offers to connect Gmail', async () => {
+  renderWithGmail(NOT_CONNECTED)
+
+  const link = await screen.findByRole('link', { name: 'Connect Gmail' })
+  expect(link).toHaveAttribute('href', '/api/gmail/connect')
+})
+
+test('shows which mailbox is connected', async () => {
+  renderWithGmail({ ...NOT_CONNECTED, connected: true, email: 'agent@gmail.com' })
+
+  expect(await screen.findByText('Connected')).toBeInTheDocument()
+  expect(screen.getByText('agent@gmail.com')).toBeInTheDocument()
+  expect(screen.queryByRole('link')).not.toBeInTheDocument()
+})
+
+test('explains a lost connection and offers to reconnect', async () => {
+  renderWithGmail({
+    ...NOT_CONNECTED,
+    email: 'agent@gmail.com',
+    problem: 'Google no longer accepts the login.',
+  })
+
+  expect(await screen.findByRole('link', { name: 'Reconnect Gmail' })).toBeInTheDocument()
+  expect(screen.getByRole('alert')).toHaveTextContent('no longer accepts the login')
 })

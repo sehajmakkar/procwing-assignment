@@ -8,7 +8,8 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Self
 
-from pydantic import SecretStr, ValidationError, model_validator
+from cryptography.fernet import Fernet
+from pydantic import SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,17 +40,36 @@ class Settings(BaseSettings):
     mailbox: MailboxKind = MailboxKind.LOCAL
     reader: ReaderKind = ReaderKind.SAVED
     port: int = 8000
+    database_path: Path = ROOT / "var" / "agent.db"
 
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
     token_encryption_key: SecretStr | None = None
+    customer_inbox: str | None = None
     gemini_api_key: SecretStr | None = None
+
+    @field_validator("token_encryption_key")
+    @classmethod
+    def key_must_be_usable(cls, key: SecretStr | None) -> SecretStr | None:
+        if key is not None:
+            try:
+                Fernet(key.get_secret_value())
+            except ValueError:
+                raise ValueError(
+                    "not a valid key; clear it and run: uv run python -m scripts.create_key"
+                ) from None
+        return key
 
     @model_validator(mode="after")
     def require_secrets_for_chosen_services(self) -> Self:
         needed: list[str] = []
         if self.mailbox is MailboxKind.GMAIL:
-            needed += ["google_client_id", "google_client_secret", "token_encryption_key"]
+            needed += [
+                "google_client_id",
+                "google_client_secret",
+                "token_encryption_key",
+                "customer_inbox",
+            ]
         if self.reader is ReaderKind.GEMINI:
             needed += ["gemini_api_key"]
 

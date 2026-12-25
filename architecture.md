@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status:** in progress. Built so far: settings, the health check, the status page and the automated checks. Everything else below is planned.
+> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, and the Gmail and local mailboxes. Everything else below is planned.
 
 The follow-up agent chases overdue invoices by email, reads the replies, acts on them, and hands the cases that need a person to a web workspace. For the reasons behind these choices, see [design.md](design.md).
 
@@ -76,6 +76,10 @@ sequenceDiagram
     A-->>W: Gmail connected
     Note over A,O: If access is later withdrawn or expires,<br/>sending stops and the workspace asks to reconnect
 ```
+
+- The state value is also kept in a cookie, so sign-in can finish only in the browser that started it.
+- Only the long-lived token is stored, and it is encrypted. The key is in `.env`.
+- The Gmail mailbox refuses to email any address except the test customer inbox.
 
 ## One turn of the loop
 
@@ -197,10 +201,10 @@ app/
   reader.py          Gemini prompt, schema and checks
   db.py              tables and queries
   google_auth.py     login, encrypted tokens, reconnecting
-  mailbox/           base.py, gmail.py, local.py
+  mailbox/           base.py, message.py, gmail.py, local.py
   api.py             JSON routes for the workspace
 web/                 React workspace: TypeScript, Vite, Tailwind
-scripts/             private-file check, send sample replies, score the model
+scripts/             private-file check, encryption key, Gmail trial, send sample replies, score the model
 tests/               base, flow and live tests
 .github/workflows/   checks run on every push
 invoices.csv, playbook.json, sample_replies.md

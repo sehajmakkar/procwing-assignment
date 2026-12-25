@@ -1,0 +1,74 @@
+"""What the rest of the agent knows about email. It never knows which mailbox is in use."""
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Protocol
+
+
+@dataclass(frozen=True)
+class OutgoingEmail:
+    to: str
+    subject: str
+    body: str
+    reply_to: str
+    marker: str
+    """Our own label for this email, used to find it again after a crash."""
+    message_id: str | None = None
+    """Usually left for the mail server to choose."""
+
+
+@dataclass(frozen=True)
+class SentEmail:
+    id: str
+    thread_id: str
+
+
+@dataclass(frozen=True)
+class IncomingEmail:
+    id: str
+    thread_id: str
+    sender: str
+    recipients: tuple[str, ...]
+    subject: str
+    text: str
+    received_at: datetime
+
+
+@dataclass(frozen=True)
+class NewMail:
+    emails: list[IncomingEmail]
+    position: str
+    """Where to continue from next time."""
+
+
+class MailboxError(Exception):
+    """Email could not be sent or read."""
+
+
+class MailboxUnavailable(MailboxError):
+    """A temporary problem. Trying again later may work."""
+
+
+class MailboxDisconnected(MailboxError):
+    """The login is missing, expired or withdrawn. A person has to connect again."""
+
+
+class PositionExpired(MailboxError):
+    """The saved position is too old, so the mailbox has to be checked in full."""
+
+
+class RecipientNotAllowed(MailboxError):
+    """The address is not one of our test inboxes."""
+
+
+class Mailbox(Protocol):
+    def address(self) -> str:
+        """The agent's own email address."""
+
+    def send(self, email: OutgoingEmail) -> SentEmail: ...
+
+    def current_position(self) -> str:
+        """The position to start from, so older mail is not read as new."""
+
+    def fetch_since(self, position: str) -> NewMail:
+        """Mail received after the position, oldest first. Never includes our own emails."""

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
+import { GmailStatus } from '@/components/gmail-status'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { getHealth } from '@/lib/api'
@@ -34,8 +35,8 @@ function AgentStatus() {
 
 export default function App() {
   return (
-    <main className="mx-auto max-w-2xl px-4 py-12">
-      <h1 className="mb-6 text-2xl font-semibold">Follow-up agent</h1>
+    <main className="mx-auto max-w-2xl space-y-6 px-4 py-12">
+      <h1 className="text-2xl font-semibold">Follow-up agent</h1>
       <Card>
         <CardHeader>
           <CardTitle>Status</CardTitle>
@@ -44,6 +45,7 @@ export default function App() {
           <AgentStatus />
         </CardContent>
       </Card>
+      <GmailStatus />
     </main>
   )
 }

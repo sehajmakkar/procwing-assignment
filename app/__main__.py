@@ -15,7 +15,8 @@ def main() -> None:
         sys.exit(str(error))
 
     # The workspace has no login, so it is reachable only from this computer.
-    uvicorn.run(create_app(settings), host="127.0.0.1", port=settings.port)
+    # Addresses are not logged, because Google's answer carries a sign-in code in its address.
+    uvicorn.run(create_app(settings), host="127.0.0.1", port=settings.port, access_log=False)
 
 
 if __name__ == "__main__":
