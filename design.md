@@ -1,6 +1,6 @@
 # Design
 
-> **Status:** planned design. The build has not started, so everything below describes what will be built.
+> **Status:** in progress. Built so far: settings, the health check, the status page and the automated checks. Everything else below is planned.
 
 This document covers the main decisions and how they were reached. For the parts and how they connect, see [architecture.md](architecture.md).
 

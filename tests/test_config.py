@@ -1,0 +1,58 @@
+from pathlib import Path
+
+import pytest
+
+from app.config import ROOT, ConfigError, MailboxKind, ReaderKind, load_settings
+
+
+def write_env(folder: Path, text: str) -> Path:
+    path = folder / ".env"
+    path.write_text(text)
+    return path
+
+
+def test_runs_without_any_settings() -> None:
+    settings = load_settings(env_file=None)
+
+    assert settings.mailbox is MailboxKind.LOCAL
+    assert settings.reader is ReaderKind.SAVED
+
+
+def test_example_file_works_when_copied_unchanged() -> None:
+    settings = load_settings(env_file=ROOT / ".env.example")
+
+    assert settings.mailbox is MailboxKind.LOCAL
+    assert settings.google_client_id is None
+
+
+def test_gmail_names_every_missing_setting(tmp_path: Path) -> None:
+    env = write_env(tmp_path, "MAILBOX=gmail\nGOOGLE_CLIENT_ID=abc\n")
+
+    with pytest.raises(ConfigError) as error:
+        load_settings(env)
+
+    message = str(error.value)
+    assert "GOOGLE_CLIENT_SECRET" in message
+    assert "TOKEN_ENCRYPTION_KEY" in message
+    assert "GOOGLE_CLIENT_ID" not in message
+
+
+def test_gemini_needs_a_key(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="GEMINI_API_KEY"):
+        load_settings(write_env(tmp_path, "READER=gemini\n"))
+
+
+def test_unknown_choice_is_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="MAILBOX"):
+        load_settings(write_env(tmp_path, "MAILBOX=pigeon\n"))
+
+
+def test_errors_and_printed_settings_hide_secrets(tmp_path: Path) -> None:
+    secret = "do-not-show-me"
+    bad = write_env(tmp_path, f"MAILBOX=gmail\nGOOGLE_CLIENT_SECRET={secret}\nPORT={secret}\n")
+    with pytest.raises(ConfigError) as error:
+        load_settings(bad)
+    assert secret not in str(error.value)
+
+    good = write_env(tmp_path, f"GEMINI_API_KEY={secret}\n")
+    assert secret not in repr(load_settings(good))

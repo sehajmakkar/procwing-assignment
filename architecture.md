@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status:** planned design. The build has not started, so everything below describes what will be built.
+> **Status:** in progress. Built so far: settings, the health check, the status page and the automated checks. Everything else below is planned.
 
 The follow-up agent chases overdue invoices by email, reads the replies, acts on them, and hands the cases that need a person to a web workspace. For the reasons behind these choices, see [design.md](design.md).
 
@@ -187,7 +187,9 @@ erDiagram
 
 ```text
 app/
-  main.py            starts the API and the loop, serves the built page
+  __main__.py        starts the program
+  config.py          settings, and clear errors when one is missing
+  main.py            builds the API and serves the built page
   loop.py            the order of work
   state_machine.py   every status change
   clock.py           normal and fast time
@@ -198,7 +200,7 @@ app/
   mailbox/           base.py, gmail.py, local.py
   api.py             JSON routes for the workspace
 web/                 React workspace: TypeScript, Vite, Tailwind
-scripts/             send sample replies, score the model
+scripts/             private-file check, send sample replies, score the model
 tests/               base, flow and live tests
 .github/workflows/   checks run on every push
 invoices.csv, playbook.json, sample_replies.md

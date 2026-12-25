@@ -1,50 +1,43 @@
-# Follow-Up Agent
+# Follow-up agent
 
-ProcWing builds AI agents that run supply-chain back-office work. A person steps in only when a decision is needed. This assignment is a small version of one of them: an agent that chases overdue invoices by email.
+An agent that chases overdue invoices by email, reads what customers reply, acts on each reply, and hands the cases that need a person to a simple workspace.
 
-## What you're given
+> **In progress.** The foundation is built: settings, a health check, a status page and automated checks. Sending, reading replies and the workspace come next.
 
-- `invoices.csv`: 20 customers and 43 overdue invoices. The email addresses are placeholders; replace them with test inboxes you control.
-- `playbook.json`: the follow-up sequence. A reminder on day 0, a follow-up on day 3 and a final notice on day 7, counted from when chasing starts.
-- `sample_replies.md`: 41 replies customers might send, to test your agent with.
+## Run it
 
-## What the agent does
+You need [uv](https://docs.astral.sh/uv/) and Node 24. uv installs the right Python by itself.
 
-### 1. Sends follow-ups
-For each overdue invoice, send real emails following the playbook. Make the timing adjustable, so a full cycle can run in minutes, not days.
+Build the page:
 
-### 2. Reads replies
-Read the customers' replies and match each reply to the right customer and invoice.
+```bash
+cd web && npm ci && npm run build && cd ..
+```
 
-### 3. Acts on each reply
+Start the agent:
 
-| The customer… | The agent… |
+```bash
+uv run python -m app
+```
+
+Open <http://127.0.0.1:8000>. No credentials are needed: by default the agent is set to use a local mailbox and saved answers.
+
+To change settings, copy `.env.example` to `.env`. If something is missing, the agent stops and names it.
+
+## Work on it
+
+Run the agent as above, and in a second terminal run `npm run dev` inside `web`. Changes to the page then show at once.
+
+| Check | Command |
 |---|---|
-| Promises to pay | Records the promised date and amount and stops chasing. If the date passes without payment, the invoice goes to the workspace. |
-| Disputes the invoice | Records the reason, stops chasing, and sends it to the workspace. |
-| Says they've paid | Stops chasing and sends it to the workspace for someone to confirm the payment. |
-| Says anything else | Logs it and continues the playbook. |
+| Python tests | `uv run pytest` |
+| Python code and types | `uv run ruff check . && uv run mypy` |
+| Page tests | `npm test` in `web` |
+| Page code | `npm run lint` in `web` |
 
-### 4. Flags silence
-If the playbook runs out and the customer still hasn't replied, the invoice goes to the workspace.
+The same checks run on GitHub for every push to `main` and every pull request.
 
-## The workspace
+## How it works
 
-A page where a person sees what needs their attention and acts on it.
-
-**Needs attention:** every invoice the agent has handed over, showing the customer, invoice, amount, why it's there and what the customer said. A person can act on each one:
-- *Says paid:* confirm the payment was received, or mark it not received so chasing resumes.
-- *Dispute:* mark it resolved so chasing resumes, or close the invoice.
-- *Promise date passed* or *no reply:* resume chasing, or close with a note.
-
-**All invoices:** every invoice and its current status, such as chasing, promised, disputed, waiting for confirmation, paid or closed.
-
-**Activity:** everything the agent did (emails sent, replies read, status changes), each with the reason.
-
-## Submit
-
-A repo with a README that explains how to run it and, briefly, how it works.
-
-## Next round
-
-A deep dive into your submission. We'll run it together, and you'll walk us through how you built it and why.
+- [architecture.md](architecture.md): the parts and how data moves between them
+- [design.md](design.md): the main decisions and the reasons for them
