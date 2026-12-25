@@ -1,6 +1,6 @@
 # Design
 
-> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, and the Gmail and local mailboxes. Everything else below is planned.
+> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, and the state machine with its activity log. Everything else below is planned.
 
 This document covers the main decisions and how they were reached. For the parts and how they connect, see [architecture.md](architecture.md).
 
@@ -49,6 +49,7 @@ stateDiagram-v2
     Disputed --> Chasing: person marks resolved
     Disputed --> Closed: person closes
     Review --> Chasing: person resumes
+    Review --> Promised: person resumes,<br/>a promise is still to come
     Review --> Closed: person closes with a note
 
     Paid --> [*]
@@ -57,6 +58,10 @@ stateDiagram-v2
     state "Waiting for confirmation" as Awaiting
     state "Needs review" as Review
 ```
+
+The diagram shows the main paths. Two more apply everywhere: a person can record a payment on any unfinished invoice, and a new dispute or "already paid" always changes the status, even while a person is handling it.
+
+**After a person decides**, the agent does not always go straight back to chasing. If the customer also says they paid, that is checked first. If a promise is still to come, the agent waits for it.
 
 **Status and "needs a person" are stored separately.** One customer first disputes an invoice and later says it is paid. The status changes, the history stays, and the invoice appears once in the list. Only a person can take an invoice off that list.
 
@@ -180,6 +185,7 @@ A late reminder costs little. A final notice to someone who paid yesterday costs
 | A customer gives a new address | A person approves it | "New payment contact" emails are a common fraud |
 | A customer replies "Ok", then nothing | Hand over when the playbook ends | It is not silence, but nobody would be watching it |
 | How long after the final notice is silence? | 3 days, adjustable | The customer needs time to answer it |
+| Customers who pay without telling us | A person can record a payment on any unfinished invoice | Otherwise the agent would chase people who have paid |
 | Where does chasing resume? | A new round from the first reminder | The second template says there was no response, which may be untrue |
 
 ## How it is tested
@@ -201,6 +207,8 @@ flowchart LR
 
 - **On every push:** code checks, unit tests, and full runs that use the local mailbox and saved model answers.
 - **By hand:** checks against real Gmail and Gemini. They need secrets and can fail for outside reasons, so they stay out of the pipeline.
+- **The rules** are tested in every combination of status, reply and action, and then with 150 random histories that check no invoice gets stuck.
+- **The tests are tested too:** important rules are broken on purpose in a copy, to confirm that a test fails.
 - **Reading accuracy** is scored on the 41 samples, and separately on new replies that were not used to write the prompt.
 
 ## What is production-style, and what is not

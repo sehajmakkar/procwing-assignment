@@ -2,7 +2,7 @@
 
 An agent that chases overdue invoices by email, reads what customers reply, acts on each reply, and hands the cases that need a person to a simple workspace.
 
-> **In progress.** Built so far: settings, a status page, automated checks, Google sign-in, and sending and reading email. The playbook, the handling of replies and the workspace come next.
+> **In progress.** Built so far: settings, a status page, automated checks, Google sign-in, sending and reading email, and the rules that decide what happens to each invoice. Running the playbook, understanding replies and the workspace come next.
 
 ## Run it
 
@@ -21,6 +21,14 @@ uv run python -m app
 ```
 
 Open <http://127.0.0.1:8000>. No credentials are needed: by default the agent is set to use a local mailbox and saved answers.
+
+## See the rules at work
+
+This plays five of the sample customers through the rules, with no email and no AI:
+
+```bash
+uv run python -m scripts.demo_rules
+```
 
 ## Connect Gmail
 

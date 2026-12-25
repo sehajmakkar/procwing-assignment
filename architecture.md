@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, and the Gmail and local mailboxes. Everything else below is planned.
+> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, and the state machine with its activity log. Everything else below is planned.
 
 The follow-up agent chases overdue invoices by email, reads the replies, acts on them, and hands the cases that need a person to a web workspace. For the reasons behind these choices, see [design.md](design.md).
 
@@ -142,6 +142,7 @@ erDiagram
         int amount_inr
         string status
         int round
+        int next_step
         datetime next_action_at
     }
     OUTBOUND_EMAIL {
@@ -162,12 +163,14 @@ erDiagram
     PROMISE {
         date due_on
         int amount_inr
+        int received_inr
         string state
     }
     PAYMENT {
         int claimed_inr
         int confirmed_inr
         string reference
+        string state
     }
     HANDOFF {
         string reason
@@ -178,13 +181,17 @@ erDiagram
         datetime at
         string actor
         string action
+        string from_status
+        string to_status
         string reason
+        string customer_words
     }
 ```
 
 - Amounts are whole rupees, as in the CSV.
 - An invoice can have only one email per round and step. The database enforces this.
-- An invoice can have only one open handoff.
+- An invoice can have only one open handoff, and only one payment claim waiting to be checked.
+- An invoice being chased always has a next action date. The database refuses one without it.
 - Two small tables are not shown: the encrypted Gmail login, with the point last read up to, and the clock's position.
 
 ## Planned layout
@@ -195,6 +202,8 @@ app/
   config.py          settings, and clear errors when one is missing
   main.py            builds the API and serves the built page
   loop.py            the order of work
+  invoices_file.py   reads and checks invoices.csv
+  playbook.py        reads and checks playbook.json
   state_machine.py   every status change
   clock.py           normal and fast time
   matcher.py         reply to invoice
@@ -204,7 +213,7 @@ app/
   mailbox/           base.py, message.py, gmail.py, local.py
   api.py             JSON routes for the workspace
 web/                 React workspace: TypeScript, Vite, Tailwind
-scripts/             private-file check, encryption key, Gmail trial, send sample replies, score the model
+scripts/             private-file check, encryption key, Gmail trial, demo of the rules, send sample replies, score the model
 tests/               base, flow and live tests
 .github/workflows/   checks run on every push
 invoices.csv, playbook.json, sample_replies.md
@@ -214,6 +223,8 @@ invoices.csv, playbook.json, sample_replies.md
 
 | Problem | What happens |
 |---|---|
+| `invoices.csv` or `playbook.json` has a mistake | Nothing is loaded, and every problem is listed with its row |
+| A change cannot be written to the activity log | The change is undone too |
 | The program stops halfway through a send | On restart it looks for that email in the Sent folder before trying again |
 | The same reply is fetched twice | Its Gmail ID is already saved, so it is ignored |
 | Gemini is down or over its limit | The reply is kept and retried, and no email goes out for that invoice meanwhile |
