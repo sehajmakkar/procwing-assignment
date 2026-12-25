@@ -24,14 +24,19 @@ ONE_DAY_IN_20_SECONDS = 4320
 LONGEST_RUN_SECONDS = 420
 
 
-def prepare(settings: Settings, folder: Path) -> Settings:
-    """Copies the Gmail login into an empty database, and picks the two customers."""
-    copy = folder / "live.db"
-    with sqlite3.connect(settings.database_path) as original, sqlite3.connect(copy) as target:
+def copy_login(source: Path, copy: Path) -> None:
+    """Makes an empty database that holds only the Gmail login."""
+    with sqlite3.connect(source) as original, sqlite3.connect(copy) as target:
         original.backup(target)
     original.close()
     target.close()
     reset(Database(copy))
+
+
+def prepare(settings: Settings, folder: Path) -> Settings:
+    """Copies the Gmail login into an empty database, and picks the two customers."""
+    copy = folder / "live.db"
+    copy_login(settings.database_path, copy)
 
     invoices = folder / "invoices.csv"
     with settings.invoices_file.open(encoding="utf-8-sig", newline="") as source:

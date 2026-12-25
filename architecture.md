@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, the loop that sends the playbook, matching each reply to its invoice, understanding replies with Gemini, and the workspace page. A final check of the whole system comes next.
+> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, the loop that sends the playbook, matching each reply to its invoice, understanding replies with Gemini, and the workspace page. The parts are tested together, also while things fail.
 
 The follow-up agent chases overdue invoices by email, reads the replies, acts on them, and hands the cases that need a person to a web workspace. For the reasons behind these choices, see [design.md](design.md).
 
@@ -234,10 +234,11 @@ app/
   mailbox/           base.py, message.py, gmail.py, local.py
   workspace.py       what the page shows, and the person's actions
 web/                 React workspace: TypeScript, Vite, Tailwind
-scripts/             private-file check, encryption key, Gmail trial, demo of the rules, reset, live checks, sample customers, scoring the model
+scripts/             private-file check, encryption key, Gmail trial, live run with five invoices, demo of the rules, reset, live checks, sample customers, scoring the model
 evals/               expected results, saved Gemini answers and the accuracy report
 tests/               base, flow and live tests
 .github/workflows/   checks run on every push
+checklist.md         every line of the brief, and the tests that prove it
 invoices.csv, playbook.json, sample_replies.md
 ```
 
@@ -281,7 +282,7 @@ The number makes a second click harmless. It also stops a decision based on a pa
 | A reply matches no invoice | It goes to a person, who picks the invoice or dismisses it |
 | One of our emails bounces | The invoice goes to a person, because the customer never saw it |
 | Unrelated mail arrives | It is ignored, and only its ID is kept |
-| One email cannot be processed | It goes to a person, and the others continue |
+| One email cannot be processed, even because of a mistake in our code | It goes to a person, and the others continue |
 | Gmail is unreachable | Nothing is sent, because the agent could not check for replies first. The page says why |
 | The daily email limit is reached | Sending waits until older emails are more than 24 hours old |
 | Something unexpected fails in a turn | The error is logged and the loop tries again |

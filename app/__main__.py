@@ -5,18 +5,18 @@ import sys
 
 import uvicorn
 
-from app.config import ConfigError, load_settings
+from app.config import ConfigError, Settings, load_settings
 from app.invoices_file import InvoiceFileError
 from app.main import create_app
 from app.playbook import PlaybookError
 
 
-def main() -> None:
+def main(settings: Settings | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")
     for noisy in ("googleapiclient", "google_genai", "httpx", "httpx2"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
     try:
-        settings = load_settings()
+        settings = settings or load_settings()
         app = create_app(settings)
     except (ConfigError, InvoiceFileError, PlaybookError) as error:
         sys.exit(str(error))

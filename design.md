@@ -1,6 +1,6 @@
 # Design
 
-> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, the loop that sends the playbook, matching each reply to its invoice, understanding replies with Gemini, and the workspace page. A final check of the whole system comes next.
+> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, the loop that sends the playbook, matching each reply to its invoice, understanding replies with Gemini, and the workspace page. The parts are tested together, also while things fail.
 
 This document covers the main decisions and how they were reached. For the parts and how they connect, see [architecture.md](architecture.md).
 
@@ -263,6 +263,8 @@ flowchart LR
 - **The rules** are tested in every combination of status, reply and action, and then with 150 random histories that check no invoice gets stuck.
 - **The page** is tested by using it as a person would: clicking, typing, and once with the keyboard alone.
 - **The tests are tested too:** important rules are broken on purpose in a copy, to confirm that a test fails.
+- **The whole system** is run from the first reminder until all 43 invoices are finished, with 41 replies and a person deciding every case. Then it runs again while the program is stopped, Gmail fails or Gemini fails at random moments. Every invoice must end up with the same history, and no email may go out twice.
+- **The brief** is covered line by line in [checklist.md](checklist.md).
 - **Reading accuracy** is scored on the 41 samples, and separately on 20 new replies. The expected results were written before the prompt. Real Gemini answers are saved and scored again on every push.
 
 ## What is production-style, and what is not

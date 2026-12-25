@@ -2,7 +2,7 @@
 
 An agent that chases overdue invoices by email, reads what customers reply, acts on each reply, and hands the cases that need a person to a simple workspace.
 
-> **In progress.** Built so far: settings, a status page, automated checks, Google sign-in, sending and reading email, the rules that decide what happens to each invoice, running the playbook, matching each reply to its invoice, understanding replies, and the workspace. A final check of the whole system comes next.
+> **In progress.** Built so far: settings, a status page, automated checks, Google sign-in, sending and reading email, the rules that decide what happens to each invoice, running the playbook, matching each reply to its invoice, understanding replies, and the workspace. The parts are tested together, also while things fail.
 
 ## Run it
 
@@ -75,6 +75,12 @@ For a small trial first, this sends one full cycle for two customers, 6 emails i
 uv run python -m scripts.live_cycle
 ```
 
+To see everything on real email, this starts the normal program and page with five invoices at one day a minute. It prints what to answer from the customer inbox, and ends after about 11 minutes. It needs a Gemini key (see below) and keeps its own records:
+
+```bash
+uv run python -m scripts.live_run
+```
+
 The first emails may land in Spam. In the customer inbox, mark one as "Not spam", or add a filter for the agent's address that never sends its mail to Spam.
 
 The agent asks only to send and read email, and it refuses to email any address except `CUSTOMER_INBOX`.
@@ -119,3 +125,4 @@ The same checks run on GitHub for every push to `main` and every pull request.
 
 - [architecture.md](architecture.md): the parts and how data moves between them
 - [design.md](design.md): the main decisions and the reasons for them
+- [checklist.md](checklist.md): every line of the brief, and the tests that prove it
