@@ -22,6 +22,8 @@ test('shows who, which invoice, how much, why, and what they said', async () => 
   expect(item.getByText('Says paid')).toBeInTheDocument()
   expect(item.getByText('Paid yesterday, ref HDFC123')).toBeInTheDocument()
   expect(item.getByText(/reference HDFC123/)).toBeInTheDocument()
+  expect(item.getByText(/contact Asha/)).toBeInTheDocument()
+  expect(item.getByText('Still promised: Rs 5,000 by 31 Dec 2026')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Needs attention (1)' })).toBeInTheDocument()
 })
 

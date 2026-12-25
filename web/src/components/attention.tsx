@@ -24,7 +24,7 @@ function Item({ item, ask }: { item: AttentionItem; ask: (asked: Asked) => void 
               <a className="underline underline-offset-4" href={historyOf(item.invoice_no)}>
                 {item.invoice_no}
               </a>
-              , due {formatDate(item.due_date)}
+              , due {formatDate(item.due_date)}, contact {item.contact_name}
             </p>
           </div>
           <div className="space-y-1 sm:text-right">
@@ -42,6 +42,14 @@ function Item({ item, ask }: { item: AttentionItem; ask: (asked: Asked) => void 
         </p>
         {item.customer_words && <Words>{item.customer_words}</Words>}
         <p className="break-words text-muted-foreground">{item.details}</p>
+        {item.promises.length > 0 && (
+          <p>
+            Still promised:{' '}
+            {item.promises
+              .map((part) => `${formatRupees(part.amount_inr)} by ${formatDate(part.due_on)}`)
+              .join(' and ')}
+          </p>
+        )}
         {item.also_on_hold.length > 0 && (
           <p>No email goes out about {item.also_on_hold.join(', ')} until you decide.</p>
         )}

@@ -68,7 +68,6 @@ class AttentionItem(InvoiceView):
     customer_words: str | None
     waiting_since: datetime
     claimed_inr: int | None
-    reference: str | None
     promises: list[PromiseView]
     close_needs_note: bool
     also_on_hold: list[str]
@@ -81,6 +80,7 @@ class UnmatchedReply(BaseModel):
     text: str
     why: str
     received_at: datetime
+    """In the agent's time, like every other time on the page."""
     invoices: list[str]
     """The invoices it could be about."""
 
@@ -265,7 +265,7 @@ class Workspace:
             (invoice_no, common["status"], handoff["opened_at"]),
         ).fetchone()
         claim = db.execute(
-            "SELECT claimed_inr, reference FROM payment WHERE invoice_no = ? AND state = 'claimed'",
+            "SELECT claimed_inr FROM payment WHERE invoice_no = ? AND state = 'claimed'",
             (invoice_no,),
         ).fetchone()
         on_hold = (
@@ -285,7 +285,6 @@ class Workspace:
             customer_words=handoff["customer_words"],
             waiting_since=from_text(handoff["opened_at"]),
             claimed_inr=claim["claimed_inr"] if claim else None,
-            reference=claim["reference"] if claim else None,
             promises=_open_promises(db, invoice_no),
             close_needs_note=common["status"] is Status.NEEDS_REVIEW,
             also_on_hold=[row["invoice_no"] for row in on_hold],
@@ -304,7 +303,7 @@ class Workspace:
                 customer=reply["customer"],
                 text=reply["new_text"] or "",
                 why=reply["match_reason"] or "",
-                received_at=from_text(reply["received_at"]),
+                received_at=from_text(reply["said_at"]),
                 invoices=[
                     row["invoice_no"]
                     for row in db.execute(

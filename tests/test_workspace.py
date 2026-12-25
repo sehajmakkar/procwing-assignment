@@ -92,7 +92,7 @@ def test_every_handover_shows_what_the_brief_asks_for(page: Page) -> None:
         assert item["customer"] and item["amount_inr"] and item["why"] and item["details"]
         assert item["customer_words"]
     kaveri = waiting["INV-104"]
-    assert (kaveri["why"], kaveri["reference"]) == ("Says paid", "HDFCN52026122104471")
+    assert kaveri["why"] == "Says paid"
     assert "HDFCN52026122104471" in kaveri["details"]
 
 
@@ -248,6 +248,9 @@ def test_a_person_can_choose_the_invoice_for_a_reply(page: Page) -> None:
     assert (reply["text"], reply["invoices"]) == ("Paid", ["INV-101", "INV-102"])
     assert reply["customer"] == page.invoice("INV-101")["customer"]
     assert reply["why"]
+    assert reply["received_at"].startswith(
+        "2026-12-21T03:3"
+    )  # the agent's time, near 9 am in India
 
     path = f"/api/replies/{reply['message_id']}/choose_invoice"
     ask = {"invoice_no": "INV-102"}

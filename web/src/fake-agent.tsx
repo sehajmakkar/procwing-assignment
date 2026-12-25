@@ -65,8 +65,7 @@ export const SAYS_PAID: AttentionItem = {
   customer_words: 'Paid yesterday, ref HDFC123',
   waiting_since: '2026-12-22T04:00:00+00:00',
   claimed_inr: null,
-  reference: 'HDFC123',
-  promises: [],
+  promises: [{ due_on: '2026-12-31', amount_inr: 5000 }],
   close_needs_note: false,
   also_on_hold: [],
 }
@@ -82,7 +81,7 @@ export const NO_REPLY: AttentionItem = {
   why: 'No reply',
   details: 'The playbook ended and the customer never replied',
   customer_words: null,
-  reference: null,
+  promises: [],
   close_needs_note: true,
 }
 

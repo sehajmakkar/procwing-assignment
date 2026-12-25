@@ -53,7 +53,6 @@ export type AttentionItem = Invoice & {
   customer_words: string | null
   waiting_since: string
   claimed_inr: number | null
-  reference: string | null
   promises: { due_on: string; amount_inr: number }[]
   close_needs_note: boolean
   also_on_hold: string[]

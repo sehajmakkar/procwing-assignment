@@ -62,15 +62,12 @@ export function InvoicesView() {
               No invoice is {only ? STATUS[only].toLowerCase() : 'here'} right now.
             </p>
           ) : (
-            <Table>
+            <Table className="max-sm:[&_td]:px-1 max-sm:[&_th]:px-1">
               <TableHeader>
                 <TableRow>
                   <TableHead>Invoice</TableHead>
                   <TableHead className="text-right">Owed</TableHead>
-                  <TableHead>Status and what comes next</TableHead>
-                  <TableHead>
-                    <span className="sr-only">Actions</span>
-                  </TableHead>
+                  <TableHead className="whitespace-normal">Status and what comes next</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -96,21 +93,23 @@ export function InvoicesView() {
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="space-y-1 align-top whitespace-normal">
-                      <StatusBadge status={invoice.status} />
-                      <div className="text-muted-foreground">{invoice.next}</div>
-                    </TableCell>
-                    <TableCell className="text-right align-top">
-                      {invoice.actions.includes('record_payment') && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          aria-label={`Record payment for ${invoice.invoice_no}`}
-                          onClick={() => setAsked({ invoice, action: 'record_payment' })}
-                        >
-                          Record payment
-                        </Button>
-                      )}
+                    <TableCell className="align-top whitespace-normal">
+                      <div className="flex flex-col items-start justify-between gap-2 sm:flex-row">
+                        <div className="space-y-1">
+                          <StatusBadge status={invoice.status} />
+                          <div className="text-muted-foreground">{invoice.next}</div>
+                        </div>
+                        {invoice.actions.includes('record_payment') && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            aria-label={`Record payment for ${invoice.invoice_no}`}
+                            onClick={() => setAsked({ invoice, action: 'record_payment' })}
+                          >
+                            Record payment
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
