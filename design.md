@@ -189,8 +189,8 @@ Its free tier covers Flash models, and it can return JSON in a schema we define.
 
 | Model | Result on 25 December 2026 |
 |---|---|
-| **3.5 Flash-Lite** | Chosen. All 41 samples and all 20 new replies right, in about a second each |
-| 3.1 Flash-Lite | The backup, used only when the first is busy. Slower, and not fully scored yet |
+| **3.5 Flash-Lite** | Chosen. All 41 samples and all 20 new replies right, in about a second each. A second run missed one, which led to a fix in our checks |
+| 3.1 Flash-Lite | The backup, used only when the first is busy. 38 of 41 samples and all 20 new replies right, and none of its misses dropped a payment, dispute or request to stop |
 | 3.6 Flash | Larger and slower. A free key allows only 20 calls a day, less than one run of the samples |
 | 3.8 Flash | The largest. It was too busy to answer a single free request |
 

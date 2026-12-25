@@ -175,6 +175,13 @@ def test_a_promised_amount_for_several_invoices_needs_a_person_to_divide_it() ->
 # Invoices, and several things in one reply
 
 
+@pytest.mark.parametrize("kind", ["other", "paid"])
+def test_a_statement_without_an_invoice_is_about_the_one_we_asked_about(kind: str) -> None:
+    left = {"INV-101": 75_090, "INV-102": 99_040}
+    result = check("Hello", {**says(kind), "invoices": []}, invoices=left)
+    assert {no: reply.kind for no, reply in result.items()} == {"INV-101": kind}
+
+
 def test_only_this_customers_invoices_are_accepted() -> None:
     with pytest.raises(BadAnswer, match="INV-999 is not an open invoice of this customer"):
         check("INV-999 is paid", says("paid", "INV-999"))

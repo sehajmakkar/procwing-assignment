@@ -46,6 +46,8 @@ def decide(answer: Answer, question: Question) -> dict[str, Reply]:
     if not fields.statements:
         raise BadAnswer("The answer said nothing about the reply")
     for statement in fields.statements:
+        # If no invoice is named, it is about the one we wrote to them about.
+        statement.invoices = statement.invoices or [question.invoice_no]
         _check(statement, question, answer.said_on)
     return _combine(fields, question)
 
@@ -57,8 +59,6 @@ def _check(statement: Statement, question: Question, said_on: date) -> None:
     ours = {invoice.invoice_no for invoice in question.invoices}
     if unknown := set(statement.invoices) - ours:
         raise BadAnswer(f"{', '.join(sorted(unknown))} is not an open invoice of this customer")
-    if not statement.invoices:
-        raise BadAnswer("The answer did not say which invoice it is about")
 
     written = _numbers(question.text)
     amounts = [statement.paid_inr, *(part.amount_inr for part in statement.promises)]
