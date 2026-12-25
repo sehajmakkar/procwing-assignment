@@ -1,6 +1,6 @@
 # Design
 
-> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, and the loop that sends the playbook. New mail is fetched and saved, but not matched or understood yet. Everything else below is planned.
+> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, the loop that sends the playbook, and matching each reply to its invoice. Replies are not understood yet, so a matched reply waits and holds back further emails. Everything else below is planned.
 
 This document covers the main decisions and how they were reached. For the parts and how they connect, see [architecture.md](architecture.md).
 
@@ -84,6 +84,12 @@ flowchart TD
     W -->|yes| Many[Apply to each one]
     W -->|no| One[Apply to this one]
 ```
+
+- **Only the new words count.** Our quoted email is removed first, so an invoice number inside it proves nothing. The original text is kept for the person to check.
+- **An invoice number is believed only from someone we know.** If a stranger names an invoice, a person looks at it.
+- **A waiting reply holds back all of that customer's invoices**, not only the one it was sent about, because "all three are approved" covers more.
+- **Mail with no link to an invoice is ignored**, and its text is not kept.
+- **A bounced email is not a reply.** The customer never saw it, so a person takes over.
 
 Threads and addresses are facts, so code handles them. The model only handles what they cannot answer, and it can only choose from that customer's own invoices.
 

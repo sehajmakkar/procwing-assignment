@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, and the loop that sends the playbook. New mail is fetched and saved, but not matched or understood yet. Everything else below is planned.
+> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, the loop that sends the playbook, and matching each reply to its invoice. Replies are not understood yet, so a matched reply waits and holds back further emails. Everything else below is planned.
 
 The follow-up agent chases overdue invoices by email, reads the replies, acts on them, and hands the cases that need a person to a web workspace. For the reasons behind these choices, see [design.md](design.md).
 
@@ -158,10 +158,12 @@ erDiagram
         string thread_id
     }
     REPLY {
-        string gmail_message_id PK
-        string gmail_thread_id
-        string raw_text
+        string message_id PK
+        string thread_id
+        string text
         string new_text
+        string matched_by
+        string match_reason
         string state
     }
     PROMISE {
@@ -223,7 +225,7 @@ app/
   mailbox/           base.py, message.py, gmail.py, local.py
   api.py             JSON routes for the workspace
 web/                 React workspace: TypeScript, Vite, Tailwind
-scripts/             private-file check, encryption key, Gmail trial, demo of the rules, reset, fast live cycle, send sample replies, score the model
+scripts/             private-file check, encryption key, Gmail trial, demo of the rules, reset, live checks, sample customers, send sample replies, score the model
 tests/               base, flow and live tests
 .github/workflows/   checks run on every push
 invoices.csv, playbook.json, sample_replies.md
@@ -248,7 +250,7 @@ invoices.csv, playbook.json, sample_replies.md
 | The daily email limit is reached | Sending waits until older emails are more than 24 hours old |
 | Something unexpected fails in a turn | The error is logged and the loop tries again |
 | The Gmail login expires or is withdrawn | Sending stops and the workspace shows Reconnect Gmail |
-| The agent was off too long for Gmail's change list | It checks the mailbox in full instead |
+| The agent was off too long for Gmail's change list | It checks all mail since the last check instead, and skips what it already has |
 
 ## Limits
 

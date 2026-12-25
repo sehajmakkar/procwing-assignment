@@ -158,6 +158,11 @@ def test_a_number_in_quoted_text_does_not_count(world: World) -> None:
     assert "INV-101" in saved["text"]  # the original is kept
 
 
+def test_a_similar_address_that_is_not_ours_does_not_count(world: World) -> None:
+    saved = world.receive("Paid", to="agent+inv-101@elsewhere.com")
+    assert (saved["state"], saved["invoice_no"]) == ("unmatched", None)
+
+
 def test_the_only_open_invoice_is_used_even_if_others_are_paid(world: World) -> None:
     world.agent.invoices.record_payment("INV-101")
     saved = world.receive("Will pay soon", sender=world.address("INV-101"))

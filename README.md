@@ -2,7 +2,7 @@
 
 An agent that chases overdue invoices by email, reads what customers reply, acts on each reply, and hands the cases that need a person to a simple workspace.
 
-> **In progress.** Built so far: settings, a status page, automated checks, Google sign-in, sending and reading email, the rules that decide what happens to each invoice, and running the playbook. Understanding replies and the workspace come next.
+> **In progress.** Built so far: settings, a status page, automated checks, Google sign-in, sending and reading email, the rules that decide what happens to each invoice, running the playbook, and matching each reply to its invoice. Understanding replies and the workspace come next.
 
 ## Run it
 
@@ -42,6 +42,14 @@ This plays five of the sample customers through the rules, with no email and no 
 
 ```bash
 uv run python -m scripts.demo_rules
+```
+
+## Answer as the customers
+
+With the agent running on the local mailbox, this answers its emails with the replies in `sample_replies.md`. Give numbers to send only some of them:
+
+```bash
+uv run python -m scripts.play_customers all
 ```
 
 ## Connect Gmail
