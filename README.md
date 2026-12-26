@@ -2,7 +2,11 @@
 
 An agent that chases overdue invoices by email, reads what customers reply, acts on each reply, and hands the cases that need a person to a simple workspace.
 
-> **In progress.** Built so far: settings, a status page, automated checks, Google sign-in, sending and reading email, the rules that decide what happens to each invoice, running the playbook, matching each reply to its invoice, understanding replies, and the workspace. The parts are tested together, also while things fail.
+**The model reads. Code decides. A person confirms.** Gemini turns a customer's words into fields, plain code checks those fields and applies the rules, and only a person can say that money arrived.
+
+- **It sends** a reminder on day 0, a follow-up on day 3 and a final notice on day 7, for 43 invoices from 20 customers.
+- **It reads each reply** and links it to the right invoice. A promise makes it wait for that date. A dispute or "already paid" stops the emails and goes to a person. Anything else is logged, and the emails continue.
+- **The workspace** shows what needs a person and why, every invoice, and everything that happened.
 
 ## Run it
 
@@ -22,6 +26,16 @@ uv run python -m app
 
 Open <http://127.0.0.1:8000>. No credentials are needed: by default the agent uses a local mailbox, which sends nothing to anyone, and saved answers. Its calendar then starts on 21 December 2026, because the sample replies were written around that date.
 
+Or use Docker, which needs neither uv nor Node:
+
+```bash
+docker build -t followup-agent .
+```
+
+```bash
+docker run --rm --name followup-agent -p 127.0.0.1:8000:8000 -v followup-data:/app/var followup-agent
+```
+
 The page has three views: **Needs attention**, where a person decides, **All invoices** and **Activity**. An invoice number opens the history of that invoice.
 
 ### Change the speed
@@ -38,20 +52,28 @@ To start again from day 0, stop the agent and run:
 uv run python -m scripts.reset
 ```
 
+## Try it in five minutes
+
+1. Start the agent as above and leave it running. Emails start to go out to the local mailbox.
+2. After about two minutes, answer them all from a second terminal:
+
+   ```bash
+   uv run python -m scripts.play_customers all
+   ```
+
+   With Docker, use `docker exec followup-agent python -m scripts.play_customers all`.
+3. Cases appear under **Needs attention**, each with the reason and the customer's words. Decide a few.
+4. Choose **A day a minute** at the top of the page. Follow-ups go out, promises pass, and customers who stay silent are handed over.
+5. Open an invoice number to see why each thing happened.
+
+`play_customers` uses the replies in `sample_replies.md` and skips customers who have not had an email yet. Give numbers, such as `1 5 12`, to send only some of them.
+
 ## See the rules at work
 
 This plays five of the sample customers through the rules, with no email and no AI:
 
 ```bash
 uv run python -m scripts.demo_rules
-```
-
-## Answer as the customers
-
-With the agent running on the local mailbox, this answers its emails with the replies in `sample_replies.md`. It skips customers who have not had an email yet, and the first 43 emails take about a minute and a half. Give numbers to send only some of them:
-
-```bash
-uv run python -m scripts.play_customers all
 ```
 
 ## Connect Gmail
@@ -108,6 +130,8 @@ uv run python -m scripts.score_replies report
 
 To change other settings, copy `.env.example` to `.env`. If something is missing, the agent stops and names it.
 
+With Docker, add `--env-file .env` to the `docker run` command, before the image name, and leave `PORT` at 8000.
+
 ## Work on it
 
 Run the agent as above, and in a second terminal run `npm run dev` inside `web`. Changes to the page then show at once.
@@ -119,7 +143,17 @@ Run the agent as above, and in a second terminal run `npm run dev` inside `web`.
 | Page tests | `npm test` in `web` |
 | Page code | `npm run lint` in `web` |
 
-The same checks run on GitHub for every push to `main` and every pull request.
+The same checks run on GitHub for every push to `main` and every pull request. GitHub also builds the Docker image, starts it and waits for its first email.
+
+## Known limits
+
+- **One company, one mailbox, one computer.** The workspace has no login, so it is reachable only from the computer it runs on.
+- **It cannot see the bank.** An invoice is paid only when a person says so.
+- **The model can misread.** It got all 41 samples and 20 new replies right in one run and missed one in another, and that is a small test. Code checks every date, amount and invoice against the customer's own words, and an answer that fails goes to a person.
+- **An email could, very rarely, go out twice.** After a crash in the middle of a send, the agent looks in the Sent folder before it tries again. Email cannot promise more than that.
+- **Attachments are not read.** Only the text of a reply is.
+- **Gemini's free tier** may use the text it receives to improve Google's products. Real customer email needs the paid tier.
+- **Strangers cannot connect their Gmail yet.** That needs Google's review of the app. Until then, use your own Google Cloud project as described above.
 
 ## How it works
 

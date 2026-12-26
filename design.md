@@ -1,7 +1,5 @@
 # Design
 
-> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, the loop that sends the playbook, matching each reply to its invoice, understanding replies with Gemini, and the workspace page. The parts are tested together, also while things fail.
-
 This document covers the main decisions and how they were reached. For the parts and how they connect, see [architecture.md](architecture.md).
 
 ## The central idea
@@ -258,7 +256,7 @@ flowchart LR
     ci -->|fails| build
 ```
 
-- **On every push:** code checks, unit tests, and full runs that use the local mailbox and saved model answers.
+- **On every push:** code checks, unit tests, and full runs that use the local mailbox and saved model answers. The Docker image is also built and started.
 - **By hand:** checks against real Gmail and Gemini. They need secrets and can fail for outside reasons, so they stay out of the pipeline.
 - **The rules** are tested in every combination of status, reply and action, and then with 150 random histories that check no invoice gets stuck.
 - **The page** is tested by using it as a person would: clicking, typing, and once with the keyboard alone.
@@ -276,6 +274,7 @@ flowchart LR
 | Protection against duplicate emails | Workspace logins and roles |
 | Retries, and clear states when something fails | Hosting, and Postgres to support many customers |
 | Automated tests on every push | A bank feed to confirm payments automatically |
+| One Docker image, built and started on every push | Reading attachments, such as a payment receipt |
 
 The line is simple. What is built in decides whether the agent can be trusted with one company's mailbox. What is left out decides how many companies it could serve.
 

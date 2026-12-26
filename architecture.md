@@ -1,7 +1,5 @@
 # Architecture
 
-> **Status:** in progress. Built so far: settings, the status page, the automated checks, Google sign-in, the Gmail and local mailboxes, the clock, the state machine with its activity log, the loop that sends the playbook, matching each reply to its invoice, understanding replies with Gemini, and the workspace page. The parts are tested together, also while things fail.
-
 The follow-up agent chases overdue invoices by email, reads the replies, acts on them, and hands the cases that need a person to a web workspace. For the reasons behind these choices, see [design.md](design.md).
 
 ## Overview
@@ -100,7 +98,7 @@ flowchart LR
 - **If mail cannot be read, the turn stops there.** Nothing is sent and nobody is called silent. The next try waits longer each time, up to a minute.
 - **Agent time and real time are separate.** Due dates and promises use the agent's clock. The gap between emails, the daily limit and the wait after a crash use real time, because Gmail's limits do.
 
-The page refreshes itself every few seconds, so new handoffs appear without a reload. It is built once into plain files, which the Python program serves. Running the finished app therefore takes one command.
+The page refreshes itself every few seconds, so new handoffs appear without a reload. It is built once into plain files, which the Python program serves. Running the finished app therefore takes one command. The Docker image holds the program and the built page. Only the `var` folder, with the database, needs to be kept.
 
 ## The journey of a reply
 
@@ -238,6 +236,7 @@ scripts/             private-file check, encryption key, Gmail trial, live run w
 evals/               expected results, saved Gemini answers and the accuracy report
 tests/               base, flow and live tests
 .github/workflows/   checks run on every push
+Dockerfile           the page and the program in one image
 checklist.md         every line of the brief, and the tests that prove it
 invoices.csv, playbook.json, sample_replies.md
 ```
@@ -292,5 +291,5 @@ The number makes a second click harmless. It also stops a decision based on a pa
 ## Limits
 
 - It is built for one company, one mailbox and one machine.
-- The workspace has no login and is reachable only from the computer it runs on. Other websites open in the same browser cannot use it.
+- The workspace has no login and is reachable only from the computer it runs on. The Docker image accepts outside connections, so its port must be published to `127.0.0.1`, as the README shows. Other websites open in the same browser cannot use it.
 - It cannot see a bank account. A payment counts as received only when a person says so.
