@@ -43,6 +43,7 @@ class Settings(BaseSettings):
 
     mailbox: MailboxKind = MailboxKind.LOCAL
     reader: ReaderKind = ReaderKind.SAVED
+    host: str = "127.0.0.1"  # only the Docker image changes this
     port: int = 8000
     database_path: Path = ROOT / "var" / "agent.db"
     invoices_file: Path = ROOT / "invoices.csv"

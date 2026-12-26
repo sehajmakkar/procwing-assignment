@@ -1,0 +1,16 @@
+# Only what the image needs. Anything not named here, such as .env, can never get into it.
+*
+!pyproject.toml
+!uv.lock
+!invoices.csv
+!playbook.json
+!sample_replies.md
+!app
+!scripts
+!evals
+!web
+web/node_modules
+web/dist
+**/__pycache__
+**/.env*
+**/*.db

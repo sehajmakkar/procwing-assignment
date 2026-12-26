@@ -104,3 +104,12 @@ def test_the_example_settings_work_as_they_are() -> None:
 
     assert settings.sends_email is True
     assert settings.start_date is None
+
+
+def test_the_page_is_reachable_only_from_this_computer() -> None:
+    assert load_settings(env_file=None).host == "127.0.0.1"
+
+
+def test_the_example_file_leaves_the_address_to_the_docker_image() -> None:
+    """The image sets HOST. A value in .env would replace it and make the page unreachable."""
+    assert "HOST=" not in (ROOT / ".env.example").read_text()

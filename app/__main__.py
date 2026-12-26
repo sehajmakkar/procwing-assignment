@@ -21,9 +21,9 @@ def main(settings: Settings | None = None) -> None:
     except (ConfigError, InvoiceFileError, PlaybookError) as error:
         sys.exit(str(error))
 
-    # The workspace has no login, so it is reachable only from this computer.
+    # The workspace has no login, so by default it is reachable only from this computer.
     # Addresses are not logged, because Google's answer carries a sign-in code in its address.
-    uvicorn.run(app, host="127.0.0.1", port=settings.port, access_log=False)
+    uvicorn.run(app, host=settings.host, port=settings.port, access_log=False)
 
 
 if __name__ == "__main__":
